@@ -18,7 +18,7 @@ Sie erlaubt nicht, den Quellcode oder andere eigene Bestandteile außerhalb dies
 Browser-Nutzung zu kopieren, zu verändern, weiterzugeben, erneut zu veröffentlichen oder in eine andere Anwendung zu 
 übernehmen.
 
-Anfragen für eine Nutzungserlaubnis: michel_scholer@gmx.de
+Anfragen für eine weitergehende Nutzungserlaubnis: michel_scholer@gmx.de
 
 Nicht umfasst sind fremde Bestandteile, zum Beispiel externe Bibliotheken, Schriftarten, Symbole, Fotos, 
 Logos, Zielscheibenbilder oder übernommene Regeltexte. Für diese gelten die jeweiligen Rechte und 
