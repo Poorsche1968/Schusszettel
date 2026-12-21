@@ -112,7 +112,7 @@ const LeagueRules=(()=>{
  }
  function stats(d,onlyTeam=null){
   const persons={};
-  d.pool.forEach(id=>persons[id]={id,teams:[],games:new Set(),ends:[],hits:Array(11).fill(0),rings:0,count:0,unknown:0,complete:0});
+  d.pool.forEach(id=>persons[id]={id,teams:[],spots:{},games:new Set(),ends:[],hits:Array(11).fill(0),rings:0,count:0,unknown:0,complete:0});
   d.matches.forEach((m,mi)=>{
    let z=result(m,d);if(!m.line||m.walk!=null)return;
    m.line.forEach((side,j)=>side.forEach((id,slot)=>{
@@ -122,7 +122,15 @@ const LeagueRules=(()=>{
      let s=m.ends[k][j];x.games.add(mi);if(!x.teams.includes(team))x.teams.push(team);
      if(s.quick){x.unknown++;full=false;return}
      let arrows=s.a.slice(slot*2,slot*2+2);
-     x.ends.push({mi,k,team,arrows,sum:total(arrows)});
+     const marks=arrows.map((v,q)=>{
+      const mark=s.marks?.[slot*2+q];
+      if(!mark||mark.id!==id||!/^([LR])[1-9]\d*$/.test(mark.spot))return null;
+      const t=x.spots[mark.spot]||(x.spots[mark.spot]={n:0,total:0,points:[]});
+      t.n++;t.total+=v;t.avg=t.total/t.n;
+      if(Number.isFinite(mark.x)&&Number.isFinite(mark.y))t.points.push(mark);
+      return mark
+     });
+     x.ends.push({mi,k,team,marks,arrows,sum:total(arrows)});
      arrows.forEach(v=>{x.hits[v]++;x.rings+=v;x.count++});
     });
     if(full&&z.done&&z.sets.length)x.complete++;
@@ -142,8 +150,7 @@ const LeagueRules=(()=>{
   if(!line||!line[from]||!line[to]||Math.abs(from-to)!==1)return false;
   [line[from],line[to]]=[line[to],line[from]];
   if(!draft)for(const [ends,width] of [[m.ends,2],[m.extra,1]]){
-   for(const e of ends){
-    const arrows=e?.[j]?.a;
+   for(const e of ends)for(const arrows of [e?.[j]?.a,e?.[j]?.marks]){
     if(!arrows?.length)continue;
     for(let k=0;k<width;k++){
      let a=from*width+k,b=to*width+k;

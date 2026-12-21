@@ -76,6 +76,13 @@ const Liga=(()=>{
     }refresh()
    })))
   }
+  if(setup&&d.training){
+   const count=d.format==='one'?2:Math.floor(d.pool.length/d.size),spare=d.pool.length-count*d.size;
+   if(count>=2&&spare>=0)a.append(box(h('Schnellauslosung'),sub(d.pool.length+' anwesend · '+count+' Teams mit je '+d.size+' · '+spare+' Ersatz'),main('Jetzt zufällig auslosen',()=>{
+    if(d.teams.some(t=>t.ids.length)&&!confirm('Teams neu auslosen? Passende Fixierungen bleiben erhalten.'))return;
+    d.k=count;d.mode='random';distribute();show('teams')
+   }),link('Andere Verfahren mit '+d.k+' Teams',()=>{if(d.pool.length<d.k*d.size)return alert('Teamzahl unter Tag reduzieren.');clean();show('teams')})))
+  }
   if(setup)a.append(box(h(d.pool.length+' anwesend · '+Math.floor(d.pool.length/d.size)+' volle Teams möglich'),group(b('Alle',()=>{d.pool=list.map(p=>p.id);refresh()}),b('Keine',()=>{d.pool=[];refresh()})),sub('Bei einer neuen Auswahl die Aufstellung anschließend prüfen.')));
   const panel=box(h('Schützenliste'));
   const known=[...new Set(S.units.map(u=>u.archer?.trim()).filter(Boolean))].filter(n=>!list.some(p=>name(p.id)===n));
@@ -136,7 +143,8 @@ const Liga=(()=>{
  }
  function teams(a){
   clean();const spare=d.pool.filter(id=>!d.teams.some(t=>t.ids.includes(id)));
-  a.append(box(h(d.k+' Teams · '+spare.length+' frei'),pick('Verteilung',d.mode,[['random','Zufällig'],['balanced','Leistungsorientiert'],['mixed','Leistungsgruppen mischen'],['manual','Manuell']],v=>{d.mode=v;refresh()}),d.mode!=='manual'?main('Neu auslosen',()=>{distribute();refresh()}):sub('Je Platz einen Schützen auswählen. Bereits zugeordnete Personen tauschen beim Verschieben den Platz.'),sub('Team 1 ist das eigene Team. Fixierte Plätze bleiben beim Losen erhalten.')));
+  a.append(box(h(d.k+' Teams · '+(d.teams.every(t=>t.ids.length===d.size)?spare.length+' Ersatz':(d.k*d.size-d.teams.flatMap(t=>t.ids).length)+' freie Plätze')),sub(d.teams.every(t=>t.ids.length===d.size)?spare.map(name).join(' · '):'Erst auslosen oder die Plätze von Hand besetzen.'),pick('Verteilung',d.mode,[['random','Zufällig'],['balanced','Leistungsorientiert'],['mixed','Leistungsgruppen mischen'],['manual','Manuell']],v=>{d.mode=v;refresh()}),d.mode!=='manual'?main(d.teams.some(t=>t.ids.length)?'Neu auslosen':'Auslosen',()=>{d.lastDraw=copy(d.teams.map(t=>t.ids));distribute();refresh()}):sub('Je Platz einen Schützen auswählen. Bereits zugeordnete Personen tauschen beim Verschieben den Platz.'),d.lastDraw&&d.lastDraw.length===d.k&&d.lastDraw.flat().every(id=>d.pool.includes(id))&&d.lastDraw.every(t=>t.length===d.size)?link('Letzte Auslosung zurücknehmen',()=>{d.lastDraw.forEach((ids,i)=>d.teams[i].ids=ids);delete d.lastDraw;refresh()}):null,sub('Name antippen zum Tauschen. „Fest“ hält die Person im Team. Team 1 ist dein Team.')));
+  if(d.training&&d.teams.every(t=>t.ids.length===d.size))a.append(link('Direkt zum Spielplan ›',()=>a.lastElementChild.click()));
   d.teams.forEach((t,i)=>{
    let panel=box(group(field('Mannschaft '+(i+1),t,'name'),link(t.ids.length&&t.ids.every(id=>d.locks[id]!=null)?'Lösen':'Team fixieren',()=>{
     let lock=t.ids.some(id=>d.locks[id]==null);for(let id of t.ids)if(lock)d.locks[id]=i;else delete d.locks[id];refresh()
@@ -166,7 +174,7 @@ const Liga=(()=>{
  function roundIds(r){return d.matches.filter(m=>m.r===r).flatMap(m=>m.ids)}
  function repeatDay(){
   const old=d;
-  d={...structuredClone(old),id:uid(),matches:[],revisions:[],decisions:{},closed:false,scheduled:false,date:today(),day:Math.min(4,old.day+1)};
+  d={...copy(old),id:uid(),matches:[],revisions:[],decisions:{},closed:false,scheduled:false,date:today(),day:Math.min(4,old.day+1)};
   db.days.unshift(d);season=false;mi=0;show('setup')
  }
  function plan(a){
@@ -214,6 +222,7 @@ const Liga=(()=>{
    const to=k+step;
    const control=b(step<0?'↑':'↓',()=>{
     if(!R.moveSlot(m,j,k,to,draft))return;
+    if(!draft)record(m,{order:[j,k,to]});
     if(!draft&&cursor?.[0]===j){
      const width=index>=5?1:2,slot=Math.floor(cursor[1]/width);
      if(slot===k||slot===to)cursor[1]+=(slot===k?step:-step)*width;
@@ -238,6 +247,8 @@ const Liga=(()=>{
   const m=d.matches[mi],busy=d.matches.filter(x=>x!==m&&x.r===m.r&&x.line).flatMap(x=>x.line.flat());
   a.append(sub('Runde '+m.r+' · Wechsel nur zwischen Matches'));
   if(!d.training)a.append(sub('Einträge im Meldezettel und Startberechtigung vor Ort prüfen.'));
+  if(m.graph==null)m.graph=!!db.graph;
+  a.append(box(h('Trefferaufnahme'),mode(m),sub('Pro Person eine Reihe. Pfeil 1 links, Pfeil 2 rechts. Spot in der Grafik je Pfeil änderbar.')),options());
   m.draft.forEach((side,j)=>{
    let panel=box(h(team(m.ids[j])));
    side.forEach((id,k)=>panel.append(orderRow(m,j,k,pick('Platz '+(k+1),id,d.pool.filter(i=>i===id||(!busy.includes(i)&&(d.training||d.teams[m.ids[j]].ids.includes(i)||d.reserve?.[i]===m.ids[j]))).map(i=>[i,name(i)]),v=>{
@@ -247,7 +258,7 @@ const Liga=(()=>{
   });
   const start=(walk=null)=>{
    const ids=m.draft.flat();if(new Set(ids).size!==2*d.size||ids.some(i=>busy.includes(i)))return alert('Eine Person ist in dieser Runde doppelt besetzt. Bitte Aufstellung prüfen.');
-   m.line=m.draft;delete m.draft;m.walk=walk;m.ends=[];m.extra=[];openCurrent()
+   m.line=m.draft;delete m.draft;m.past=[];m.future=[];delete m.run;m.walk=walk;m.ends=[];m.extra=[];openCurrent()
   };
   a.append(main('Match starten',()=>start()),E('details',{class:'box'},E('summary',{},'Nichtantritt erfassen'),...m.ids.map((id,j)=>b(team(id)+' gewinnt 6:0',()=>{if(confirm('Ohne geschossene Pfeile werten?'))start(j)}))))
  }
@@ -267,14 +278,15 @@ const Liga=(()=>{
  function edit(k){
   index=k;const m=current(),tie=k>=5,arr=tie?m.extra:m.ends,i=tie?k-5:k;
   if(!arr[i])arr[i]=m.ids.map((id,j)=>side(!tie&&(arr[i-1]?.[j].quick??(d.quick&&id!==0))));
-  cursor=focusEmpty(arr[i],d.size*(tie?1:2));show('live')
+  cursor=focusEmpty(arr[i],d.size*(tie?1:2));m.tab=cursor?.[0]??0;show('live')
  }
- function update(fn,paint=true){
+ function update(fn,paint=true,remember=true){
   const m=current(),later=d.matches.filter(x=>x.r>m.r);
   if(d.format==='ko'&&later.length){
    if(!confirm('Diese Änderung setzt spätere K.-o.-Runden zurück. Der bisherige Spielplan bleibt in der JSON-Sicherung erhalten.'))return false;
-   if(!d.revisions)d.revisions=[];d.revisions.push(structuredClone(d.matches));d.matches=d.matches.filter(x=>x.r<=m.r)
+   if(!d.revisions)d.revisions=[];d.revisions.push(copy(d.matches));d.matches=d.matches.filter(x=>x.r<=m.r)
   }
+  if(remember&&screen==='live')record(m,snapshot(m,index));
   d.closed=false;fn();
   if(paint)refresh();else save();return true
  }
@@ -287,41 +299,169 @@ const Liga=(()=>{
  function banner(m,z){
   return div('l-board',E('b',{},team(m.ids[0])),E('strong',{},z.p.join(' : ')),E('b',{},team(m.ids[1])))
  }
- function clockLabel(sec){return Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0')}
+ const copy=x=>JSON.parse(JSON.stringify(x));
+ function record(m,item){
+  if(!m.past)m.past=[];
+  m.past.push(item);if(m.past.length>50)m.past.shift();m.future=[]
+ }
+ const entryAt=(m,i)=>i>=5?m.extra[i-5]:m.ends[i];
+ function snapshot(m,i){return {i,tab:m.tab,data:copy(entryAt(m,i)),cursor:index===i?cursor?.slice():null}}
+ function historyBar(m){
+  const actions=['past','future'].map((key,i)=>{
+   const target=i?'past':'future';
+   const btn=link(i?'↷ Wiederholen':'↶ Rückgängig',()=>{
+    let item=m[key]?.[m[key].length-1];if(!item)return;
+    const transfer=rev=>{m[key].pop();if(!m[target])m[target]=[];m[target].push(rev)};
+    if(item.order){
+     let [j,k,to]=item.order;R.moveSlot(m,j,k,to);transfer(item);
+     if(screen==='live')cursor=focusEmpty(entryAt(m,index),d.size*(index>=5?1:2));refresh();return
+    }
+    if(!update(()=>{
+     transfer(snapshot(m,item.i));index=item.i;
+     (index>=5?m.extra:m.ends)[index>=5?index-5:index]=item.data;
+     m.tab=item.tab??0;cursor=item.cursor||focusEmpty(item.data,d.size*(index>=5?1:2))
+    },false,false))return;
+    show('live',false)
+   });
+   btn.disabled=!m[key]?.length;return btn
+  });
+  return div('lg lp-tools',...actions)
+ }
+ function mode(m){
+  return div('lp-modes',...['Ringzahlen','Grafische Treffer'].map((label,i)=>b(label,()=>{
+   m.graph=db.graph=!!i;refresh()
+  },'s'+(!!m.graph===!!i?' on':''))))
+ }
+ function options(){
+  if(!db.times)db.times={prep:10,normal:120,extra:60,warn:30,sound:false};
+  const t=db.times;
+  const seconds=(label,key,min)=>E('label',{},label,E('input',{type:'number',inputmode:'numeric',min,max:9999,value:t[key],onchange:ev=>{
+   const f=ev.target;if(f.value!==''&&Number.isInteger(+f.value)&&+f.value>=min&&+f.value<=9999){t[key]=+f.value;save()}f.value=t[key]
+  }}));
+  return E('details',{class:'box lp-options'},E('summary',{},'Schießuhr einstellen'),sub('Alle Zeiten in Sekunden. Änderungen gelten ab dem nächsten Start.'),
+   group(seconds('Vorlauf','prep',0),seconds('Schießzeit','normal',1)),group(seconds('Stechen','extra',1),seconds('Warnung ab','warn',0)),check('Tonsignale',t.sound,v=>{t.sound=v;save();if(v)beep(1)}))
+ }
  function timer(m){
-  let duration=index>=5?60:120;
-  const left=()=>Math.max(0,Math.ceil((m.until-Date.now())/1000));
-  let btn=b(m.until?clockLabel(left()):'▶ '+clockLabel(duration),()=>{m.until=m.until?0:Date.now()+duration*1000;refresh()},'l-link');
-  if(m.until)clock=setInterval(()=>{if(!btn.isConnected){clearInterval(clock);return}let n=left();btn.textContent=clockLabel(n);if(n<=10)btn.style.color='#ff9479';if(!n){clearInterval(clock);m.until=0;vib();btn.textContent='Zeit aus · ↻';save()}},250);
-  return btn
+  if(!db.times)options();
+  const label=E('strong',{}),go=b('',toggle,'s'),reset=link('↺',()=>{
+   if(m.run?.end&&!confirm('Laufende Uhr zurücksetzen?'))return;
+   delete m.run;save();paint()
+  });
+  reset.setAttribute('aria-label','Schießuhr zurücksetzen');
+  const panel=div('lp-clock',label,go,reset);
+  const duration=()=>index>=5?db.times.extra:db.times.normal;
+  function toggle(){
+   const now=Date.now(),r=m.run;
+   if(!r||r.done){
+    m.run={end:now+1000*(db.times.prep+duration()),seconds:duration(),warn:db.times.warn,pre:!!db.times.prep,sound:db.times.sound};
+    if(m.run.sound)beep(m.run.pre?2:1)
+   }else if(r.end){r.left=Math.max(0,r.end-now);delete r.end}
+   else r.end=now+r.left;
+   save();paint()
+  }
+  function paint(){
+   const r=m.run;
+   let left=r?Math.max(0,Math.ceil((r.end?r.end-Date.now():r.left)/1000)):db.times.prep||duration();
+   if(r&&!r.done){
+    if(!left){r.done=true;r.left=0;delete r.end;if(r.sound)beep(3);vib();save()}
+    else if(r.pre&&left<=r.seconds){r.pre=false;if(r.sound)beep(1);save()}
+   }
+   const pre=r?r.pre&&!r.done:db.times.prep>0;
+   let text=(r?.done?'Ende':pre?'Vorlauf':'Schießen')+' · '+(pre&&r?left-r.seconds:left)+' s';
+   if(label.textContent!==text)label.textContent=text;
+   label.style.color=r?.done?'#ff998e':pre?'#8ddaff':left<=(r?.warn??db.times.warn)?'#ffd267':'#74efc3';
+   const title=r?.end?'Pause':!r||r.done?'Start':'Fortsetzen';
+   if(go.textContent!==title)go.textContent=title
+  }
+  paint();clock=setInterval(()=>{if(!panel.isConnected)clearInterval(clock);else paint()},100);return panel
+ }
+ const spotKey=(k,per)=>((k%per)?'R':'L')+(1+Math.floor(k/per));
+ const spotList=()=>Array.from({length:2*d.size},(_,k)=>spotKey(k,2));
+ function target(points=[]){
+  const c=E('canvas',{width:600,height:600}),ctx=c.getContext('2d');ctx.scale(2,2);
+  drawSpot(ctx,150,150,135);
+  for(const p of points)if(Number.isFinite(p?.x)){
+   ctx.beginPath();ctx.arc(150+p.x*135,150+p.y*135,5,0,Math.PI*2);ctx.fillStyle='#061425dd';ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=1.6;ctx.stroke()
+  }
+  return c
+ }
+ function assign(m,j,s,k,per,v,mark){
+  if(!s.marks)s.marks=[];
+  const id=m.line[j][Math.floor(k/per)];
+  s.marks[k]=v==null?null:{id,spot:s.marks[k]?.spot||spotKey(k,per),...mark};
+  s.a[k]=v
+ }
+ function spotEditor(m,e,j,k,per){
+  const s=e[j],id=m.line[j][Math.floor(k/per)],old=s.marks?.[k];
+  let spot=old?.spot||spotKey(k,per),point=Number.isFinite(old?.x)?{x:old.x,y:old.y}:null,v=s.a[k];
+  const canvas=div('lp-target'),apply=main('Übernehmen',()=>commit(v)),title=E('strong',{}),modal=div('l-root lp-modal');
+  function close(){modal.remove()}
+  function commit(value){
+   if(!update(()=>{
+    assign(m,j,s,k,per,value,{spot,...point});
+    if(per===1)e[2]=null;
+    cursor=focusEmpty(e,per*d.size);if(value!=null&&R.value(s,per*d.size)!=null&&R.value(e[1-j],per*d.size)==null)m.tab=1-j
+   }))return;
+   close()
+  }
+  function draw(){
+   const c=target(point?[point]:[]);
+   c.onclick=ev=>{
+    const rect=c.getBoundingClientRect(),x=(ev.clientX-rect.left-rect.width/2)/(.45*rect.width),y=(ev.clientY-rect.top-rect.height/2)/(.45*rect.height);
+    point={x,y};v=AppCore.score(x/2,y/2,{lay:'triple',face:40,place:'Halle',bow:d.bows?.[id]||db.people[id].bow,shaftMm:4.4}).v;
+    draw()
+   };
+   canvas.replaceChildren(c);apply.disabled=v==null;title.textContent='Pfeil '+(k%per+1)+' · '+(v==null?'offen':v||'M')
+  }
+  modal.append(box(group(h(name(id)),link('Schließen',close)),group(title,pick('Spot',spot,spotList().map(x=>[x,(x[0]==='L'?'Links ':'Rechts ')+x.slice(1)]),x=>spot=x)),canvas,sub('Treffer antippen und bei Bedarf neu setzen. 40 cm · Schaft 4,4 mm'),group(b('Löschen',()=>commit(null)),b('M',()=>{point=null;commit(0)}),apply)));
+  draw();document.body.append(modal)
+ }
+ function graphic(m,e,j,per){
+  const s=e[j],panel=div('lp-spots');
+  m.line[j].forEach((id,i)=>{
+   const arrows=Array.from({length:per},(_,q)=>{
+    const k=i*per+q,p=s.marks?.[k],v=s.a[k];
+    const btn=b([target([p]),E('span',{},(p?.spot||spotKey(k,per))+' · '+(v==null?'–':v||'M'))],()=>spotEditor(m,e,j,k,per),'lp-hit'+(cursor?.[0]===j&&cursor[1]===k?' active':''));
+    btn.setAttribute('aria-label',name(id)+' Pfeil '+(q+1));return btn
+   });
+   const vals=Array.from({length:per},(_,q)=>s.a[i*per+q]);
+   panel.append(div('lp-pair',arrows[0],div('',E('strong',{},name(id)),sub(vals.map(v=>v==null?'–':v||'M').join(' + ')),E('b',{},vals.every(v=>v!=null)?R.total(vals):'–')),arrows[1]))
+  });return panel
  }
  function live(a){
   let m=current(),z=R.result(m,d),tie=index>=5,e=tie?m.extra[index-5]:m.ends[index],per=tie?1:2,n=d.size*per;
   const val=j=>R.value(e[j],n),ready=()=>val(0)!=null&&val(1)!=null;
-  const next=main('Weiter',()=>{if(!ready())return;m.until=0;openCurrent()});
+  const next=main('Weiter',()=>{if(!ready())return;delete m.run;openCurrent()});
   function status(){
    next.disabled=!ready();next.textContent=!ready()?'Eingabe unvollständig':R.result(m,d).done?'Ergebnis ansehen':'Weiter';
    if(tie&&ready()&&val(0)===val(1)&&e[2]==null){next.textContent='Zentrum entscheiden';next.disabled=true}
    let p=R.result(m,d);board.querySelector('strong').textContent=p.p.join(' : ');chips.replaceChildren(...strip(m,p).children)
   }
   const board=banner(m,z),chips=strip(m,z);
-  a.append(group(link('‹ Matches',()=>show('plan')),E('strong',{},tie?'Stechen '+(index-4):'Passe '+(index+1)),timer(m)),board,chips);
+  a.append(group(link('‹ Matches',()=>show('plan')),E('strong',{},tie?'Stechen '+(index-4):'Passe '+(index+1)),timer(m)),board,chips,mode(m),historyBar(m));
+  if(m.graph){
+   if(m.tab==null)m.tab=0;
+   a.append(div('lp-modes lp-teams',...m.ids.map((id,j)=>b(team(id)+' · '+(val(j)??(e[j].quick?'–':R.total(e[j].a.filter(v=>v!=null))+'…')),()=>{m.tab=j;refresh()},'s'+(m.tab===j?' on':'')))))
+  }
   const grid=div('l-sides');a.append(grid);
   for(let j=0;j<2;j++){
-   let s=e[j],panel=div('l-side');grid.append(panel);
+   if(m.graph&&j!==m.tab)continue;
+   let s=e[j],panel=div('l-side'+(j?' lp-away':''));grid.append(panel);
    panel.append(tie?sub('1 Pfeil je Person'):link(s.quick?'Teamsumme ▾':'Einzelpfeile ▾',()=>{
     if(!s.quick&&s.a.some(v=>v!=null)&&!confirm('Zur Summe wechseln? Bisherige Pfeile bleiben als Entwurf, zählen aber nicht einzeln.'))return;
     update(()=>{if(!s.quick)s.total=val(j);s.quick=!s.quick;cursor=focusEmpty(e,n)})
    }));
    if(s.quick){
-    const input=E('input',{class:'l-sum','aria-label':'Ringe '+team(m.ids[j]),inputmode:'numeric',placeholder:'–',value:s.total??'',oninput:ev=>{
+    let edited=false;
+    const input=E('input',{class:'l-sum',onblur:()=>edited=false,'aria-label':'Ringe '+team(m.ids[j]),inputmode:'numeric',placeholder:'–',value:s.total??'',oninput:ev=>{
      let v=ev.target.value;if(!/^\d*$/.test(v)||+v>n*10){ev.target.value=s.total??'';return}
-     if(!update(()=>s.total=v===''?null:+v,false))ev.target.value=s.total??'';
+     if(!update(()=>s.total=v===''?null:+v,false,!edited))ev.target.value=s.total??'';
+     else{edited=true;a.querySelector('.lp-tools').replaceWith(historyBar(m))}
      status()
     }});
     panel.append(input,sub('von '+n*10+' Ringen'),...m.line[j].map(id=>sub(name(id))))
    }else{
-    m.line[j].forEach((id,i)=>{
+    if(m.graph)panel.append(graphic(m,e,j,per));else m.line[j].forEach((id,i)=>{
      let row=div('l-arrows');let sum=0,all=true;
      for(let q=0;q<per;q++){
       let k=i*per+q,v=s.a[k],active=cursor&&cursor[0]===j&&cursor[1]===k;
@@ -338,20 +478,25 @@ const Liga=(()=>{
   if(tie&&ready()&&val(0)===val(1)){
    a.append(box(h('Ringgleichheit · nächster Zentrumspfeil'),...m.ids.map((i,j)=>b(team(i)+(e[2]===j?' ✓':''),()=>{update(()=>e[2]=j)})),b('Weiteres Stechen',()=>update(()=>e[2]=2))))
   }
-  a.append(next,orderPanel(m));
+  a.append(next,orderPanel(m),options());
   const parallel=d.matches.map((x,i)=>[i,x]).filter(([i,x])=>x!==m&&x.r===m.r&&!R.result(x,d).done);
   if(parallel.length)a.append(pick('Parallel wechseln','',[['','Andere Begegnung wählen'],...parallel.map(([i,x])=>[i,x.ids.map(team).join(' – ')+' · '+score(x)])],v=>{if(v!==''){mi=+v;if(current().line)openCurrent();else lineup()}}));
   if(!m.ends.some(e=>e.some(s=>s.total!=null||s.a.some(v=>v!=null))))a.append(link('Aufstellung ändern',lineup));
   if(!tie&&z.tie)a.append(link('Zum Stechen',openCurrent));
-  if(cursor){
+  if(cursor&&!m.graph){
    const [j,k]=cursor,pad=div('keys liga-pad',E('div',{class:'l-prompt'},name(m.line[j][Math.floor(k/per)])+' · Pfeil '+(k%per+1)));
-   const put=v=>update(()=>{
+   const put=v=>{
+    if(v!=null&&Number.isFinite(e[j].marks?.[k]?.x)){
+     if(v===e[j].a[k]){cursor=focusEmpty(e,n);refresh();return}
+     if(!confirm('Ringzahl ändern und den grafischen Trefferpunkt entfernen? Der Spot bleibt erhalten.'))return
+    }
+    update(()=>{
     if(v==null&&e[j].a[k]==null){
      let prev=[];for(let u=0;u<=j;u++)if(!e[u].quick)for(let l=0;l<(u===j?k:n);l++)if(e[u].a[l]!=null)prev=[u,l];
-     if(prev.length){e[prev[0]].a[prev[1]]=null;cursor=prev}
-    }else{e[j].a[k]=v;cursor=v==null?[j,k]:focusEmpty(e,n)}
+     if(prev.length){assign(m,prev[0],e[prev[0]],prev[1],per,null);cursor=prev}
+    }else{assign(m,j,e[j],k,per,v);cursor=v==null?[j,k]:focusEmpty(e,n)}
     if(tie)e[2]=null;vib()
-   });
+   })};
    KEYS.filter(k=>k!=='X').forEach(v=>{let btn=b(v,()=>put(v==='M'?0:v),'');btn.style.background=KC[v];btn.style.color=[3,4,7,8].includes(v)?'white':'#101b25';pad.append(btn)});
    pad.append(b('⌫',()=>put(null)));a.append(pad)
   }
@@ -365,7 +510,7 @@ const Liga=(()=>{
    a.append(box(h('Passen korrigieren'),...z.sets.map((s,k)=>b('P'+(k+1)+'   ·   '+s.r.join(' : ')+' Ringe   /   '+s.p.join(':')+'   ›',()=>edit(k),'l-row')),...z.extra.map((s,k)=>b('Stechen '+(k+1)+'   ·   '+s.join(' : ')+'   ›',()=>edit(5+k),'l-row'))));
    if(m.ends.length>z.sets.length||m.extra.length>z.extra.length)a.append(sub('Spätere Eingaben sind gespeichert, zählen aber nach der Korrektur nicht.'))
   }
-  a.append(orderPanel(m),main('Zum Spielplan',()=>show('plan')),b('Match exportieren',()=>show('matchExport')))
+  a.append(historyBar(m),orderPanel(m),main('Zum Spielplan',()=>show('plan')),b('Match exportieren',()=>show('matchExport')))
  }
  function tableData(){
   const days=season&&!d.training&&d.league.trim()?db.days.filter(x=>!x.training&&x.season===d.season&&x.league===d.league&&x.day<=d.day):[d];
@@ -413,9 +558,20 @@ const Liga=(()=>{
  function person(a){
   const p=R.stats(d).find(x=>x.id===who);
   a.append(box(h(name(who)),sub(p.teams.map(team).join(' · ')||'Kein Einsatz'),E('h2',{},p.count?p.rings+' / '+p.count*10+' Ringe · '+avg(10*p.avg)+' %':'Keine Einzelwerte'),group(sub(p.games.size+' Einsätze'),sub(p.ends.length+' Einzelpassen'),sub(p.count+' Pfeile')),group(sub('Ø '+avg(p.avg)+' je Pfeil'),sub('Ø '+avg(p.count?p.avg*2:null)+' je Passe')),sub('Beste / schwächste Passe   '+(p.best??'–')+' / '+(p.worst??'–')),sub(p.unknown+' weitere Passen nur als Teamsumme'),matrix([['Ring',10,9,8,7,6,5,4,3,2,1,'M'],['Treffer',...p.hits.slice().reverse()]])));
+  const visuals=box(h('Trefferbild nach Spot'),sub('L = links · R = rechts · von oben nach unten. Schnitt aller zugeordneten Einzelpfeile. Punkte nur aus der Grafik.'));
+  const spots=div('lp-report');
+  for(const key of spotList()){
+   const t=p.spots[key];
+   spots.append(div('',E('strong',{},key+' · Ø '+avg(t?.avg)),target(t?.points),sub((t?.n||0)+' Pfeile · '+(t?.points.length||0)+' Punkte')))
+  }
+  visuals.append(spots);
+  const trend=box(h('Leistungsentwicklung'),sub('Ø je Pfeil pro gewerteter Passe · Skala 0 bis 10'));
+  if(!p.ends.length)trend.append(sub('Noch keine vollständige Einzelpasse.'));
+  for(const e of p.ends)trend.append(div('lp-trend',sub('M'+(e.mi+1)+' · P'+(e.k+1)),div('',E('i',{style:'width:'+5*e.sum+'%'})),E('strong',{},avg(e.sum/2))));
+  a.append(visuals,trend);
   for(let i of p.games){
    let m=d.matches[i],ends=p.ends.filter(e=>e.mi===i);
-   a.append(box(h(m.ids.map(team).join(' – ')+' · '+score(m)),sub('Runde '+m.r+' · Ø '+avg(ends.length?R.total(ends.map(e=>e.sum))/(2*ends.length):null)),matrix([['Passe','Pfeil 1','Pfeil 2','Ringe'],...ends.map(e=>[e.k+1,...e.arrows.map(v=>v||'M'),e.sum])])))
+   a.append(box(h(m.ids.map(team).join(' – ')+' · '+score(m)),sub('Runde '+m.r+' · Ø '+avg(ends.length?R.total(ends.map(e=>e.sum))/(2*ends.length):null)),matrix([['Passe','Pfeil 1','Pfeil 2','Ringe'],...ends.map(e=>[e.k+1,...e.arrows.map((v,q)=>(v||'M')+' '+(e.marks[q]?.spot||'')),e.sum])])))
   }
   a.append(group(b('Tage vergleichen',()=>show('profile')),b('PDF & Daten',()=>show('personExport'))))
  }

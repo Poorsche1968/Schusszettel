@@ -48,3 +48,14 @@ assert(!R.moveSlot(order,0,0,-1));order.draft=structuredClone(order.line);assert
 order.ends.push([{a:[0]}, {a:[]}]);R.moveSlot(order,0,0,1);
 assert.deepEqual(order.ends[5][0].a,[null,null,0,null]);assert.equal(R.value(order.ends[5][0],6),null);
 console.log('Reihenfolge, Schützenzuordnung und Stechen OK')
+{
+ const a={a:[10,0,9,8,7,10],marks:[{id:1,spot:'L1',x:.1,y:0},{id:1,spot:'R2'},{id:2,spot:'L2'}]};
+ const match={line:[[1,2,3],[4,5,6]],ids:[0,1],ends:[[a,{quick:true,total:35}]],extra:[]};
+ const sample={...d,size:3,pool:[1,2,3,4,5,6],matches:[match]};
+ const stat=id=>R.stats(sample).find(p=>p.id===id);
+ assert.equal(stat(1).spots.R2.avg,0);assert.equal(stat(1).spots.R2.points.length,0);
+ assert.equal(stat(1).spots.L1.points[0].x,.1);assert.deepEqual(stat(4).spots,{});
+ R.moveSlot(match,0,0,1);assert.equal(stat(1).spots.L1.avg,10);assert.equal(stat(2).spots.L2.avg,9);
+ assert.equal(a.marks[2].id,1);a.a[2]=null;assert.deepEqual(stat(1).spots,{});
+ console.log('Spotwechsel, M, Teamsumme und unvollständige Passe OK')
+}

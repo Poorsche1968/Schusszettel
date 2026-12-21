@@ -47,6 +47,7 @@ const LeagueExport=(()=>{
      z.extra.forEach((_,n)=>data.push([i+1,label(k),team(m.ids[j]),'St. '+(n+1),m.extra[n][j].a[pos]||'M','','–','–',score(m)]))
     });
     add(name(p.id),['Nr.','Match','Team','Passe','Pfeil 1','Pfeil 2','Ringe','Stand','Ende'],data,true);
+    if(Object.keys(p.spots).length)add('Spots · '+name(p.id),['Spot','Pfeile','Ringe','Ø Pfeil','Grafisch'],Object.entries(p.spots).map(([k,t])=>[k,t.n,t.total,avg(t.avg),t.points.length]));
     add('Bilanz · '+name(p.id),['Einsätze','Passen','Pfeile','Ringe','Max.','%','Ø Pfeil','Ø Passe','Beste','Tiefste'],[[p.games.size,p.ends.length,p.count,p.count?p.rings:null,p.count*10,avg(p.count?p.avg*10:null),avg(p.avg),avg(p.count?p.avg*2:null),p.best,p.worst]]);
    }
   }
