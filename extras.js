@@ -5,7 +5,7 @@ const storeMaterial=()=>localStorage.setItem('schuss-material',JSON.stringify(ma
 const field=(name,value,change,type='text')=>el('label',{},name,el('input',{type,value:value??'',step:type==='number'?'any':null,oninput:e=>change(type==='number'?Number(e.target.value):e.target.value)}));
 function choice(label,value,options,change){const s=el('select',{'aria-label':label,onchange:e=>change(e.target.value)},options.map(([v,t])=>el('option',{value:v},t)));s.value=String(value??'');return el('label',{},label,s);}
 const check=(label,value,change)=>{const i=el('input',{type:'checkbox',onchange:e=>change(e.target.checked)});i.checked=!!value;return el('label',{class:'check'},i,label)};
-const uid=()=>crypto.randomUUID();
+const uid=()=>(crypto.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2));
 function extraNew(box){
   N.shaftMm=N.shaftMm||4.4;
   box.prepend(el('div',{class:'box'},el('h3',{},'Rundenvorlagen'),el('div',{class:'g'},
@@ -82,7 +82,7 @@ function arrowAnalysis(units){const groups=AppCore.arrowGroups(units);const comp
     el('div',{},comparisons.filter(c=>c.leftRight||c.upDown).map(c=>el('div',{class:'warn'},el('b',{},'Pfeil '+c.id+' wiederholt auffällig'),el('p',{},c.label),el('p',{},c.n+' Passen · '+(c.leftRight?nf(Math.abs(c.mx),1)+' cm '+(c.mx<0?'links':'rechts'):'')+(c.leftRight&&c.upDown?' / ':'')+(c.upDown?nf(Math.abs(c.my),1)+' cm '+(c.my<0?'oben':'unten'):'')+' gegenüber den anderen Pfeilen.')))),el('small',{},'Hinweise ab 3 Passen mit jeweils mindestens 2 Vergleichspfeilen: mindestens 1 cm Abweichung, 75 % gleiche Richtung und mehr als 2 Standardfehler. Keine Schadensdiagnose. Ohne Pfeilset nur Vergleich innerhalb einer Einheit.'),groups.length?el('div',{class:'arrow-grid'},groups.map(g=>arrowCard(g,true))):el('p',{},'Noch keine nummerierten Pfeile.'));
 }
 let trendFilter={place:'Freiluft',dist:'',bow:'',face:'',from:'',to:'',period:'month'};
-function trendsView(box){const f=trendFilter,b=el('div',{class:'box'},el('h3',{},'Wochen & Monate'));
+function trendsView(box){box.append(Liga.entry());const f=trendFilter,b=el('div',{class:'box'},el('h3',{},'Wochen & Monate'));
   const select=(k,l,opts)=>choice(l,f[k],opts,v=>{f[k]=v;render()});
   b.append(select('place','Saison',[['Freiluft','Freiluft'],['Halle','Halle']]),select('period','Zeitraum',[['week','Wochen (ab Montag)'],['month','Monate']]),
     select('dist','Distanz',[['','Alle'],...[...new Set(S.units.map(u=>u.dist))].sort((a,b)=>a-b).map(v=>[v,v+' m'])]),
