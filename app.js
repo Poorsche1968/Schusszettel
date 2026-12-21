@@ -217,7 +217,7 @@ function navSettings(){
 }
 // The dock may overlap the scroll pane only when it contains navigation alone.
 function syncDockLayout(){
- document.body.classList.toggle('nav-overlay',prefs.floating && bottomDock.childElementCount===1 && bottomDock.firstElementChild.id==='nav');
+ document.body.classList.toggle('nav-overlay',prefs.floating && !document.querySelector('.l-live') && bottomDock.childElementCount===1 && bottomDock.firstElementChild.id==='nav');
 }
 function drawNav(){
  bottomDock.classList.toggle('floating',prefs.floating);
@@ -236,6 +236,9 @@ function render(){document.querySelectorAll('#bottom-dock > .keys,#bottom-dock >
 if(tEnd){$('#hd').textContent=tt();$('#hd').style.background=hdc()}else $('#hd').style.background='';
 drawNav();
 ({liga:Liga.view,home,new:neu,live:b=>S.u?live(S.u,b):neu(b),sheet:zettel,photo:b=>photo(S.u,b),klick,trends:trendsView,material:materialView})[S.v](a);const controls=a.querySelector('.keys,.live-actions');if(controls)bottomDock.insertBefore(controls,$('#nav'));
+ const pad=S.v==='liga'?Liga.activePad():null;
+ document.body.classList.toggle('league-scoring',!!pad);
+ if(pad!==leagueInput.firstElementChild)leagueInput.replaceChildren(...(pad?[pad]:[]));
  syncDockLayout();
 }
 document.addEventListener('visibilitychange',async()=>{if(document.visibilityState=='visible'&&S.v=='live'&&'wakeLock'in navigator)try{wl=await navigator.wakeLock.request('screen')}catch{}});
@@ -254,5 +257,8 @@ all().then(u=>{S.units=u;return allK()}).then(k=>{k.forEach(r=>S.k[r.id]=r);rend
 ['gesturestart','gesturechange','dblclick'].forEach(t=>document.addEventListener(t,e=>e.preventDefault()));
 
 // Navigation and live controls share one viewport-anchored dock.
+// The league keypad owns a grid row outside both the scrolling pane and navigation.
+const leagueInput=el('div',{id:'league-input',class:'np'});
+document.body.append(leagueInput);
 const bottomDock=el('div',{id:'bottom-dock',class:'np'});
 document.body.append(bottomDock);bottomDock.append($('#nav'));

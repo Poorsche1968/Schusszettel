@@ -271,8 +271,8 @@ const Liga=(()=>{
   if(z.tie&&z.extra.length&&m.extra[z.extra.length-1][2]!==2)index--;
   edit(index)
  }
- function focusEmpty(e,n){
-  for(let j=0;j<2;j++)if(!e[j].quick)for(let k=0;k<n;k++)if(e[j].a[k]==null)return [j,k];
+ function focusEmpty(e,n,first=0){
+  for(const j of [first,1-first])if(!e[j].quick)for(let k=0;k<n;k++)if(e[j].a[k]==null)return [j,k];
   return null
  }
  function edit(k){
@@ -329,6 +329,13 @@ const Liga=(()=>{
  }
  function mode(m){
   return div('lp-modes',...['Ringzahlen','Grafische Treffer'].map((label,i)=>b(label,()=>{
+   if(screen==='live'&&!!m.graph!==!!i){
+    if(i&&cursor)m.tab=cursor[0];
+    if(!i){
+     const e=entryAt(m,index),j=m.tab??0;
+     if(!cursor||cursor[0]!==j||e[j].quick)cursor=focusEmpty(e,d.size*(index>=5?1:2),j)
+    }
+   }
    m.graph=db.graph=!!i;refresh()
   },'s'+(!!m.graph===!!i?' on':''))))
  }
@@ -400,7 +407,7 @@ const Liga=(()=>{
    if(!update(()=>{
     assign(m,j,s,k,per,value,{spot,...point});
     if(per===1)e[2]=null;
-    cursor=focusEmpty(e,per*d.size);if(value!=null&&R.value(s,per*d.size)!=null&&R.value(e[1-j],per*d.size)==null)m.tab=1-j
+    cursor=focusEmpty(e,per*d.size,j);if(value!=null&&R.value(s,per*d.size)!=null&&R.value(e[1-j],per*d.size)==null)m.tab=1-j
    }))return;
    close()
   }
@@ -428,6 +435,21 @@ const Liga=(()=>{
    panel.append(div('lp-pair',arrows[0],div('',E('strong',{},name(id)),sub(vals.map(v=>v==null?'–':v||'M').join(' + ')),E('b',{},vals.every(v=>v!=null)?R.total(vals):'–')),arrows[1]))
   });return panel
  }
+ // Keep the same buttons mounted while scoring, including consecutive taps.
+ let keypad=null,writeScore=null;
+ function activePad(){return writeScore?keypad:null}
+ function bindPad(prompt,put){
+  writeScore=put;
+  if(!keypad){
+   keypad=div('liga-pad',div('l-prompt'));
+   KEYS.filter(k=>k!=='X').forEach(v=>{
+    const btn=b(v,()=>writeScore?.(v==='M'?0:v),'');
+    btn.style.background=KC[v];btn.style.color=[3,4,7,8].includes(v)?'white':'#101b25';keypad.append(btn)
+   });
+   const del=b('⌫',()=>writeScore?.(null));del.setAttribute('aria-label','Pfeil löschen');keypad.append(del)
+  }
+  keypad.firstElementChild.textContent=prompt
+ }
  function live(a){
   let m=current(),z=R.result(m,d),tie=index>=5,e=tie?m.extra[index-5]:m.ends[index],per=tie?1:2,n=d.size*per;
   const val=j=>R.value(e[j],n),ready=()=>val(0)!=null&&val(1)!=null;
@@ -449,7 +471,7 @@ const Liga=(()=>{
    let s=e[j],panel=div('l-side'+(j?' lp-away':''));grid.append(panel);
    panel.append(tie?sub('1 Pfeil je Person'):link(s.quick?'Teamsumme ▾':'Einzelpfeile ▾',()=>{
     if(!s.quick&&s.a.some(v=>v!=null)&&!confirm('Zur Summe wechseln? Bisherige Pfeile bleiben als Entwurf, zählen aber nicht einzeln.'))return;
-    update(()=>{if(!s.quick)s.total=val(j);s.quick=!s.quick;cursor=focusEmpty(e,n)})
+    update(()=>{if(!s.quick)s.total=val(j);s.quick=!s.quick;cursor=focusEmpty(e,n,j)})
    }));
    if(s.quick){
     let edited=false;
@@ -484,21 +506,20 @@ const Liga=(()=>{
   if(!m.ends.some(e=>e.some(s=>s.total!=null||s.a.some(v=>v!=null))))a.append(link('Aufstellung ändern',lineup));
   if(!tie&&z.tie)a.append(link('Zum Stechen',openCurrent));
   if(cursor&&!m.graph){
-   const [j,k]=cursor,pad=div('keys liga-pad',E('div',{class:'l-prompt'},name(m.line[j][Math.floor(k/per)])+' · Pfeil '+(k%per+1)));
+   const [j,k]=cursor;
    const put=v=>{
     if(v!=null&&Number.isFinite(e[j].marks?.[k]?.x)){
-     if(v===e[j].a[k]){cursor=focusEmpty(e,n);refresh();return}
+     if(v===e[j].a[k]){cursor=focusEmpty(e,n,j);refresh();return}
      if(!confirm('Ringzahl ändern und den grafischen Trefferpunkt entfernen? Der Spot bleibt erhalten.'))return
     }
     update(()=>{
     if(v==null&&e[j].a[k]==null){
      let prev=[];for(let u=0;u<=j;u++)if(!e[u].quick)for(let l=0;l<(u===j?k:n);l++)if(e[u].a[l]!=null)prev=[u,l];
      if(prev.length){assign(m,prev[0],e[prev[0]],prev[1],per,null);cursor=prev}
-    }else{assign(m,j,e[j],k,per,v);cursor=v==null?[j,k]:focusEmpty(e,n)}
+    }else{assign(m,j,e[j],k,per,v);cursor=v==null?[j,k]:focusEmpty(e,n,j)}
     if(tie)e[2]=null;vib()
    })};
-   KEYS.filter(k=>k!=='X').forEach(v=>{let btn=b(v,()=>put(v==='M'?0:v),'');btn.style.background=KC[v];btn.style.color=[3,4,7,8].includes(v)?'white':'#101b25';pad.append(btn)});
-   pad.append(b('⌫',()=>put(null)));a.append(pad)
+   bindPad(name(m.line[j][Math.floor(k/per)])+' · Pfeil '+(k%per+1),put)
   }
   status()
  }
@@ -597,7 +618,7 @@ const Liga=(()=>{
   if(d.closed&&screen==='export')create('pdf')
  }
  function view(a){
-  clearInterval(clock);$('#hd').textContent='Liga';
+  writeScore=null;clearInterval(clock);$('#hd').textContent='Liga';
   const root=div('l-root');a.append(root);
   if(screen!=='menu'){
    let back=screen==='profile'&&d&&!d.matches.length?'pool':screen==='person'?'stats':screen==='line'||screen==='final'||screen==='live'?'plan':screen==='matchExport'?'final':screen==='personExport'?'person':screen==='teamExport'?'table':screen==='teams'?'pool':screen==='pool'?'setup':screen==='setup'&&d?.scheduled?'plan':'menu';
@@ -607,5 +628,5 @@ const Liga=(()=>{
   root.classList.toggle('l-live',screen==='live');
   ({menu,setup,pool:people,people,profile,teams,plan,line,live,final,table,stats,person,export:output,matchExport:output,teamExport:output,personExport:output})[screen](root)
  }
- return {view,entry,resume}
+ return {view,entry,resume,activePad}
 })();

@@ -42,8 +42,17 @@
 .l-total{font-weight:700;font-size:20px;text-align:center;padding:5px 0;color:#9be2ff}
 .l-side+.l-side .l-total{color:#ffcc90}
 .l-root .l-sum{font-size:32px;text-align:center;font-weight:700;padding:12px 3px}
-#bottom-dock>.keys.liga-pad{padding:5px 10px;gap:5px;max-height:42vh}
-#bottom-dock>.keys.liga-pad button{height:clamp(38px,5.6vh,52px);font-size:19px}
+#league-input{display:none}
+@media screen{
+ body.league-scoring:not(.print-preview){grid-template-rows:auto minmax(0,1fr) auto auto}
+ body.league-scoring #league-input{display:block;position:relative;z-index:11;background:var(--h);border-radius:16px 16px 0 0;overflow:auto;max-height:42vh}
+ body.league-scoring #bottom-dock{border-radius:0}
+ body.league-scoring #bottom-dock.floating{border-radius:32px}
+ #league-input>.liga-pad{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:auto;max-width:770px}
+ #league-input button{border:0;border-radius:10px;font-weight:700;touch-action:manipulation;cursor:pointer}
+}
+#league-input>.liga-pad{padding:5px 10px;gap:5px;max-height:42vh}
+#league-input>.liga-pad button{height:clamp(38px,5.6vh,52px);font-size:19px}
 .l-prompt{grid-column:1/-1;text-align:center;color:#ffda9d;font-size:13px}
 .l-scroll{overflow:auto;margin:8px 0 12px}
 .l-root table{font-variant-numeric:tabular-nums;font-size:13px;border-collapse:collapse;min-width:100%}
@@ -53,7 +62,7 @@
 #lg-alert{position:fixed;top:15%;background:#922;color:#fff;z-index:90;padding:12px}
 @media(max-width:379px){#app.liga{padding:6px}.l-side{padding:4px}.l-person{flex-wrap:wrap}.l-person span{width:100%}.l-arrows{width:100%;justify-content:space-around}.l-root .box{padding:10px}.l-board{font-size:13px}}
 @media(max-height:740px){.l-person{padding:2px 0}.l-ball{width:33px;height:33px}.l-total{font-size:16px}.l-board{padding:6px}.l-board strong{font-size:24px}.l-live .l-link{min-height:33px}.l-live .l-chip{padding:3px 0}}
-@media(min-width:660px){.l-side{padding:10px 16px}.l-person span{font-size:16px}.l-ball{width:45px;height:45px}#bottom-dock>.keys.liga-pad{max-width:770px;margin:auto}.l-root .l-board{padding:18px}.l-person{padding:8px 0}}
+@media(min-width:660px){.l-side{padding:10px 16px}.l-person span{font-size:16px}.l-ball{width:45px;height:45px}#league-input>.liga-pad{max-width:770px;margin:auto}.l-root .l-board{padding:18px}.l-person{padding:8px 0}}
 @media screen{
  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
  #bottom-dock>.keys{bottom:auto;left:auto;right:auto}
@@ -83,7 +92,7 @@
 @media(max-height:600px){
  .l-live .l-chip{min-height:25px}.l-live .l-board{padding:4px}
  .l-live .l-person span{line-height:1.04}
- #bottom-dock>.keys.liga-pad{gap:4px;padding-block:4px}
+ #league-input>.liga-pad{gap:4px;padding-block:4px}
 }
 .l-order-row{display:grid;grid-template-columns:minmax(0,1fr) 44px 44px;align-items:end;gap:6px}
 .l-order-row span{align-self:center}
