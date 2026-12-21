@@ -208,12 +208,16 @@ try{Object.assign(prefs,JSON.parse(localStorage.getItem('schuss-nav')))}catch{}
 function navSettings(){
  const option=(key,title)=>check(title,prefs[key],value=>{
   prefs[key]=value;
-  drawNav();
+  drawNav();syncDockLayout();
   try{localStorage.setItem('schuss-nav',JSON.stringify(prefs))}catch{alert('Einstellung konnte nur für diese Sitzung übernommen werden.')}
  });
  return el('details',{class:'box np nav-settings'},el('summary',{},'Einstellungen'),
   el('h3',{},'Navigationsleiste'),option('floating','Freischwebende Leiste'),
   option('mono','Einfarbige Symbole'),option('labels','Beschriftungen anzeigen'));
+}
+// The dock may overlap the scroll pane only when it contains navigation alone.
+function syncDockLayout(){
+ document.body.classList.toggle('nav-overlay',prefs.floating && bottomDock.childElementCount===1 && bottomDock.firstElementChild.id==='nav');
 }
 function drawNav(){
  bottomDock.classList.toggle('floating',prefs.floating);
@@ -231,7 +235,9 @@ async function go(v){if(v==='live'&&Liga.resume())return;if(v=='live'&&!S.u)v='n
 function render(){document.querySelectorAll('#bottom-dock > .keys,#bottom-dock > .live-actions').forEach(n=>n.remove());document.querySelectorAll('.photo-loupe').forEach(n=>n.remove());const a=$('#app');a.className=S.v==='liga'?'liga':'';a.innerHTML='';$('#hd').textContent={home:'Schusszettel',new:'Neue Einheit',live:S.u?S.u.title:'Live',sheet:'Zusammenfassung',photo:'Foto auswerten',klick:'Klicker',trends:'Trends',material:'Material'}[S.v];
 if(tEnd){$('#hd').textContent=tt();$('#hd').style.background=hdc()}else $('#hd').style.background='';
 drawNav();
-({liga:Liga.view,home,new:neu,live:b=>S.u?live(S.u,b):neu(b),sheet:zettel,photo:b=>photo(S.u,b),klick,trends:trendsView,material:materialView})[S.v](a);const controls=a.querySelector('.keys,.live-actions');if(controls){$('#bottom-dock').insertBefore(controls,$('#nav'));}}
+({liga:Liga.view,home,new:neu,live:b=>S.u?live(S.u,b):neu(b),sheet:zettel,photo:b=>photo(S.u,b),klick,trends:trendsView,material:materialView})[S.v](a);const controls=a.querySelector('.keys,.live-actions');if(controls)bottomDock.insertBefore(controls,$('#nav'));
+ syncDockLayout();
+}
 document.addEventListener('visibilitychange',async()=>{if(document.visibilityState=='visible'&&S.v=='live'&&'wakeLock'in navigator)try{wl=await navigator.wakeLock.request('screen')}catch{}});
 if('serviceWorker'in navigator&&location.protocol!=='file:'){
  let refreshing=false;

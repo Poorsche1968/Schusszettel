@@ -129,11 +129,12 @@ input[type=date]::-webkit-date-and-time-value{min-width:0;text-align:center}
  .floating #nav .on{background:#ffffff24;color:white}
  #bottom-dock.floating>.live-actions,#bottom-dock.floating>.keys{border-radius:16px;padding:6px}
  /* Let lists scroll behind the pill. Keep live scoring controls in their own row. */
- body:not(.print-preview):has(>#bottom-dock.floating>#nav:only-child) #app{
+ body.nav-overlay:not(.print-preview) #app{
   grid-area:2/1/4/2;padding-bottom:calc(68px + var(--nav-gap));scroll-padding-bottom:calc(60px + var(--nav-gap))
  }
- #bottom-dock.floating:has(>#nav:only-child){grid-area:3/1/4/2;z-index:10;pointer-events:none}
- #bottom-dock.floating #nav{pointer-events:auto}
+ body.nav-overlay #bottom-dock.floating{grid-area:3/1/4/2;z-index:10;pointer-events:none}
+ #bottom-dock>#nav,#bottom-dock>.keys,#bottom-dock>.live-actions{pointer-events:auto}
+ #bottom-dock>.keys button,#bottom-dock>.live-actions button{pointer-events:auto;touch-action:manipulation}
  .nav-settings summary{cursor:pointer;font-weight:600;line-height:24px}
  .nav-settings h3{margin-top:16px;font-size:14px;color:var(--m)}
  .nav-settings label{color:var(--t);font-size:16px;min-height:40px;margin:2px 0;cursor:pointer}
