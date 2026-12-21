@@ -107,7 +107,9 @@ input[type=date]::-webkit-date-and-time-value{min-width:0;text-align:center}
 @media screen{
  /* Only the main pane scrolls. Keep print preview in normal document flow. */
  body:not(.print-preview){height:100vh;height:100dvh;overflow:hidden;display:grid;grid-template-rows:auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr)}
- #hd{position:static}
+ #hd{position:static;padding-top:calc(env(safe-area-inset-top) + 8px);padding-bottom:8px}
+ /* A solid fixed strip keeps the iOS status-bar gradient away from the title. */
+ #hd::before{content:"";position:fixed;inset:0 0 auto;height:max(8px,env(safe-area-inset-top));background:inherit;pointer-events:none}
  #app{width:100%;margin:0 auto;overflow:auto;overscroll-behavior-y:contain}
  #bottom-dock{background:var(--h);display:flex;flex-direction:column;border-radius:16px 16px 0 0}
  #nav{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
@@ -116,12 +118,22 @@ input[type=date]::-webkit-date-and-time-value{min-width:0;text-align:center}
  #nav svg{width:24px;height:24px}
  #nav.compact button{min-height:52px;padding:4px 0}
  #nav.compact i{margin:0}
- #bottom-dock.floating{background:transparent;padding:0 max(6px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left))}
- .floating #nav{margin:8px auto 0;width:100%;max-width:510px;border-radius:32px;padding:4px;background:var(--c);box-shadow:0 4px 16px #0004,inset 0 0 0 1px #ffffff20}
- .floating #nav button{min-height:54px;padding:4px 0;border-radius:26px}
- .floating #nav.compact button{min-height:46px}
- .floating #nav .on{background:#ffffff20}
- .floating>.live-actions,.floating>.keys{border-radius:16px!important}
+ body{--nav-gap:clamp(8px,calc(env(safe-area-inset-bottom) - 8px),26px)}
+ #bottom-dock.floating{background:transparent;padding:0 max(8px,env(safe-area-inset-right)) var(--nav-gap) max(8px,env(safe-area-inset-left))}
+ .floating #nav{margin:4px auto 0;width:100%;max-width:460px;border-radius:32px;padding:2px;background:rgba(10,32,52,.94);box-shadow:0 2px 8px #0003,inset 0 0 0 1px #ffffff30;color:var(--t)}
+ .floating #nav button{min-height:48px;padding:2px 0;border-radius:26px;color:#c7daeb}
+ .floating #nav i{height:23px;margin-bottom:1px;font-size:19px}
+ .floating #nav svg{width:21px;height:21px}
+ .floating #nav.compact button{min-height:44px}
+ .floating #nav.compact i{margin:0}
+ .floating #nav .on{background:#ffffff24;color:white}
+ #bottom-dock.floating>.live-actions,#bottom-dock.floating>.keys{border-radius:16px;padding:6px}
+ /* Let lists scroll behind the pill. Keep live scoring controls in their own row. */
+ body:not(.print-preview):has(>#bottom-dock.floating>#nav:only-child) #app{
+  grid-area:2/1/4/2;padding-bottom:calc(68px + var(--nav-gap));scroll-padding-bottom:calc(60px + var(--nav-gap))
+ }
+ #bottom-dock.floating:has(>#nav:only-child){grid-area:3/1/4/2;z-index:10;pointer-events:none}
+ #bottom-dock.floating #nav{pointer-events:auto}
  .nav-settings summary{cursor:pointer;font-weight:600;line-height:24px}
  .nav-settings h3{margin-top:16px;font-size:14px;color:var(--m)}
  .nav-settings label{color:var(--t);font-size:16px;min-height:40px;margin:2px 0;cursor:pointer}
@@ -160,4 +172,9 @@ input[type=date]::-webkit-date-and-time-value{min-width:0;text-align:center}
  #print-sheet .arrow-metrics{font-size:8pt;line-height:1.15;gap:.5mm;margin-top:1mm}
  #print-sheet .arrow-metrics small{font-size:7pt;line-height:1.15}
  #print-sheet .arrow-legend{display:block;font-size:8pt;line-height:1.2}
+}
+
+/* Installed iOS apps can report 100dvh one status bar short. */
+@media screen and (display-mode:standalone),screen and (display-mode:fullscreen){
+ html:not(:has(body.print-preview)),body:not(.print-preview){height:100vh;overflow:hidden}
 }
