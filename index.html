@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no"><meta name="theme-color" content="#0a3a63"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Schusszettel"><title>Schusszettel</title><link rel="manifest" href="manifest.json"><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="icon-180.png"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="liga.css?v=37.9"></head><body><header id="hd"></header><main id="app"></main><nav id="nav"></nav><script>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no"><meta name="theme-color" content="#0a3a63"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Schusszettel"><title>Schusszettel</title><link rel="manifest" href="manifest.json"><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="icon-180.png"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="liga.css?v=38.0"></head><body><header id="hd"></header><main id="app"></main><nav id="nav"></nav><script>
 window.addEventListener('error',function(e){reportAppError(e.error&&e.error.stack||e.message||'Unbekannter Fehler',e.filename,e.lineno)});
 window.addEventListener('unhandledrejection',function(e){reportAppError(e.reason&&e.reason.stack||String(e.reason||'Unbekannter Fehler'))});
 var seenErr={};
@@ -9,12 +9,12 @@ function reportAppError(message,file,line){
  seenErr[message]=1;
  var panel=document.getElementById('app-error');
  if(!panel){panel=document.createElement('details');panel.id='app-error';panel.className='np';panel.style.cssText='position:fixed;top:env(safe-area-inset-top);left:8px;right:8px;z-index:99;background:#7a1010;color:white;padding:10px;border-radius:8px;max-height:40vh;overflow:auto;font:13px system-ui';
- var title=document.createElement('summary');title.textContent='Fehlermeldung · Version 37.9 (Details)';panel.appendChild(title);
+ var title=document.createElement('summary');title.textContent='Fehlermeldung · Version 38.0 (Details)';panel.appendChild(title);
  var close=document.createElement('button');close.textContent='Schließen';close.onclick=function(){panel.remove()};panel.appendChild(close);
  document.body.appendChild(panel);}
  var text=document.createElement('pre');text.style.cssText='white-space:pre-wrap;user-select:text;-webkit-user-select:text';text.textContent=message+(file?'\n'+file+':'+line:'');panel.appendChild(text);
 }
-</script><script src="core.js"></script><script src="vision.js"></script><script src="extras.js?v=37.9"></script><script>
+</script><script src="core.js"></script><script src="vision.js"></script><script src="extras.js?v=38.0"></script><script>
 if(!Element.prototype.replaceChildren)Element.prototype.replaceChildren=function(...items){this.textContent='';this.append(...items)};
 if(!window.structuredClone)window.structuredClone=x=>JSON.parse(JSON.stringify(x));
-</script><script src="liga-core.js"></script><script src="liga-export.js"></script><script src="liga.js?v=37.9"></script><script src="app.js?v=37.9"></script></body></html>
+</script><script src="liga-core.js"></script><script src="liga-export.js"></script><script src="liga.js?v=38.0"></script><script src="app.js?v=38.0"></script></body></html>

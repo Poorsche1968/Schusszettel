@@ -107,7 +107,7 @@ const Liga=(()=>{
   return row
  }
  function menu(a){
-  a.append(div('l-hero',sub('SCHUSSZETTEL    /    LIGA · 37.9'),E('h2',{},'An die Schießlinie'),group(main('Wettkampf',()=>fresh(false)),b('Training',()=>fresh(true)))),
+  a.append(div('l-hero',sub('SCHUSSZETTEL    /    LIGA · 38.0'),E('h2',{},'An die Schießlinie'),group(main('Wettkampf',()=>fresh(false)),b('Training',()=>fresh(true)))),
    box(h('Schnellstart'),b('Beispiel mit 14 Schützen öffnen',()=>fresh(true,true)),sub('4 Teams, 2 Ersatzschützen, 6 Matches. Die Beispieldaten bleiben getrennt von der Leistungsberechnung.')),
    box(h('Wettkampftage & Archiv'),db.days.length?db.days.map(archiveRow):sub('Noch kein Wettkampftag.')),
    box(h('Schützen & Daten'),group(b('Profile und Vergleich',()=>show('people')),b('Liga sichern',backup)),E('label',{},'Liga-Sicherung laden oder Namen aus Schusszettel-JSON übernehmen',E('input',{type:'file',accept:'.json',onchange:e=>restore(e.target.files[0])})),sub('Die Liga hat eine eigene Sicherung. Alle Einträge bleiben in diesem Browser auf diesem Gerät.')))

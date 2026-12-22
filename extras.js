@@ -91,7 +91,7 @@ function trendsView(box){box.append(Liga.entry());const f=trendFilter,b=el('div'
     field('Von',f.from,v=>{f.from=v;render()},'date'),field('Bis',f.to,v=>{f.to=v;render()},'date'));
   const units=S.units.filter(u=>u.place===f.place&&(!f.dist||u.dist==f.dist)&&(!f.bow||u.bow===f.bow)&&(!f.face||u.face==f.face)&&(!f.from||u.date>=f.from)&&(!f.to||u.date<=f.to));
   const data=AppCore.trends(units,f.period),gold=data.filter(d=>d.goldRate!=null);
-  b.append(el('h3',{},'Schnitt pro Pfeil'),lineX(data.map(d=>d.average),data.map(d=>d.key)),el('h3',{},'Gold-Quote (9–10) in %'),lineX(gold.map(d=>d.goldRate),gold.map(d=>d.key)),
+  b.append(el('h3',{},'Schnitt pro Pfeil'),scoreChart(data.map(d=>d.average),data.map(d=>d.key),data.map(d=>({title:d.key,detail:arrowInfo(d.sum,d.n)}))),el('h3',{},'Gold-Quote (9–10) in %'),scoreChart(gold.map(d=>d.goldRate),gold.map(d=>d.key),gold.map(d=>({title:d.key,detail:d.gold+' von '+d.individual+' im Gold'})),'gold'),
     el('small',{},'Gold-Quote nur aus einzeln erfassten Pfeilen. Summen fließen nur in den Schnitt ein.'),
     ...(data.length?data.map(d=>el('p',{},d.key+': '+d.n+' Pfeile · Ø '+nf(d.average,2)+' · Gold '+(d.goldRate==null?'–':nf(d.goldRate,1)+' %'))):[el('p',{},'Keine Daten für diesen Filter.')]));
   box.append(b,arrowAnalysis(units));

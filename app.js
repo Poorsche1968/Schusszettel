@@ -37,9 +37,80 @@ x.strokeStyle='rgba(143,176,207,.25)';x.lineWidth=1;for(let g=0;g<=4;g++){const 
 x.setLineDash([5,4]);x.strokeStyle='#ffe629';x.beginPath();x.moveTo(L,Y(avg));x.lineTo(Rr,Y(avg));x.stroke();x.setLineDash([]);x.fillStyle='#ffe629';x.textAlign='right';x.fillText('Ø '+nf(avg,2),Rr,Y(avg)-4);
 x.strokeStyle='#4a90d9';x.lineWidth=3;x.beginPath();v.forEach((q,i)=>x[i?'lineTo':'moveTo'](...P(i)));x.stroke();x.textAlign='center';const st=Math.ceil(v.length/8);
 v.forEach((q,i)=>{const[px,py]=P(i);x.fillStyle='#e8f1fa';x.beginPath();x.arc(px,py,3.5,0,7);x.fill();if(v.length<=12)x.fillText(nf(q,2),px,py-8);if(i%st==0||i==v.length-1){x.fillStyle='#8fb0cf';x.fillText(lab&&lab[i]!=null?lab[i]:i+1,px,185)}});return c}
-const charts=(sh,ln,lab,tit)=>[kpi(sh),el('h3',{},'Verteilung nach Ringen'),dist(sh),el('h3',{},'Trefferquote nach Zonen (kumuliert)'),hbars(sh),el('h3',{},tit||'Verlauf'),lineX(ln,lab)];
+const decimalScore=v=>v.toFixed(2).replace('.',',');
+const arrowInfo=(rings,n)=>rings+' Ringe · '+n+(n===1?' Pfeil':' Pfeile');
+function scoreChart(values,labels,info,kind='average',compact=false){
+ if(!values.length)return el('small',{},'Noch keine Werte für den Verlauf.');
+ const last=values.length-1, left=40,right=342,top=39,bottom=compact?91:134;
+ const lo=Math.min(...values),hi=Math.max(...values),flat=hi===lo;
+ const X=i=>last?left+i*(right-left)/last:(left+right)/2;
+ const Y=v=>flat?(top+bottom)/2:bottom-(v-lo)/(hi-lo)*(bottom-top);
+ const format=v=>kind==='gold'?nf(v,1)+' %':kind==='rings'?String(v):'Ø '+decimalScore(v);
+ const ns='http://www.w3.org/2000/svg';
+ function svg(tag,attrs,text){
+  const node=document.createElementNS(ns,tag);
+  for(const [key,value] of Object.entries(attrs))node.setAttribute(key,value);
+  if(text!=null)node.textContent=text;
+  return node
+ }
+ const root=el('div',{class:'score-plot'}),plot=svg('svg',{viewBox:'0 0 350 '+(bottom+25),role:'slider',tabindex:0,'aria-label':'Verlauf','aria-valuemin':1,'aria-valuemax':last+1});
+ const axis=(x,y,t,align='start')=>svg('text',{x,y,fill:'#acc6dc','font-size':11,'text-anchor':align},t);
+ for(const val of flat?[lo]:[lo,(lo+hi)/2,hi]){
+  plot.append(svg('line',{x1:left,x2:right,y1:Y(val),y2:Y(val),stroke:'#37506b','stroke-dasharray':'3 4'}));
+  if(val===lo||val===hi)plot.append(axis(0,Y(val)+4,nf(val,2)))
+ }
+ if(!compact&&last){
+  const mean=values.reduce((sum,v)=>sum+v,0)/values.length;
+  plot.append(svg('line',{x1:left,x2:right,y1:Y(mean),y2:Y(mean),stroke:'#ffcf60','stroke-opacity':.6,'stroke-dasharray':'4 4'}));
+  root.append(el('small',{class:'plot-mean'},'Durchschnitt im Verlauf · '+decimalScore(mean)+(kind==='gold'?' %':kind==='rings'?' Ringe':'')))
+ }
+ const points=values.map((v,i)=>X(i)+','+Y(v)).join(' ');
+ if(last){
+  plot.append(svg('polygon',{points:left+','+(bottom+4)+' '+points+' '+right+','+(bottom+4),fill:'#50c5ff','fill-opacity':.1}));
+  plot.append(svg('polyline',{points,fill:'none',stroke:'#63c6ff','stroke-width':2.5,'stroke-linejoin':'round'}))
+ }
+ const step=Math.max(1,Math.ceil(values.length/(compact?2:5)));
+ values.forEach((v,i)=>{
+  plot.append(svg('circle',{cx:X(i),cy:Y(v),r:values.length>50?2.2:4,fill:'#90dcff',stroke:'#12304c','stroke-width':1.3}));
+  if(!i||i===last||(!compact&&i%step===0&&last-i>=step))
+   plot.append(axis(X(i),bottom+20,labels[i],!last?'middle':!i?'start':i===last?'end':'middle'))
+ });
+ const marker=svg('circle',{class:'plot-selected',r:5.6,fill:'#ffcf60',stroke:'#102f4c','stroke-width':2});
+ const bubble=svg('g',{}),tag=svg('text',{x:0,y:17,'text-anchor':'middle',fill:'#12273b','font-size':14,'font-weight':700});
+ bubble.append(svg('rect',{x:-35,y:0,width:70,height:24,rx:8,fill:'#ffcf60'}),tag);
+ const stem=svg('line',{stroke:'#ffcf60','stroke-width':1.4});
+ plot.append(stem,marker,bubble);
+ const selected=el('div',{'aria-live':'polite'}),back=el('button',{type:'button','aria-label':'Vorheriger Punkt',onclick:()=>choose(index-1)},'‹'),next=el('button',{type:'button','aria-label':'Nächster Punkt',onclick:()=>choose(index+1)},'›');
+ let index=last;
+ function choose(i){
+  index=Math.max(0,Math.min(last,i));
+  const x=X(index),y=Y(values[index]),bx=Math.max(37,Math.min(313,x)),by=1;
+  marker.setAttribute('cx',x);marker.setAttribute('cy',y);
+  bubble.setAttribute('transform','translate('+bx+' '+by+')');
+  stem.setAttribute('x1',x);stem.setAttribute('x2',x);stem.setAttribute('y1',by+24);stem.setAttribute('y2',y);
+  tag.textContent=format(values[index]);
+  back.disabled=!index;next.disabled=index===last;
+  selected.replaceChildren(el('strong',{},info[index].title),el('small',{},info[index].detail));
+  plot.setAttribute('aria-valuenow',index+1);
+  plot.setAttribute('aria-valuetext',info[index].title+' · '+tag.textContent+' · '+info[index].detail)
+ }
+ function pickPoint(e){
+  const r=plot.getBoundingClientRect();
+  const x=(e.clientX-r.left)*350/r.width;
+  choose(Math.round((x-left)*last/(right-left)))
+ }
+ plot.addEventListener('click',pickPoint);
+ root.addEventListener('keydown',e=>{
+  const keys={ArrowLeft:index-1,ArrowRight:index+1,Home:0,End:last};
+  if(Object.hasOwnProperty.call(keys,e.key)){e.preventDefault();choose(keys[e.key])}
+ });
+ root.append(plot,el('div',{class:'plot-info'},back,selected,next));choose(last);
+ return root
+}
+
+const charts=(sh,ln,lab,tit,chart)=>[kpi(sh),el('h3',{},'Verteilung nach Ringen'),dist(sh),el('h3',{},'Trefferquote nach Zonen (kumuliert)'),hbars(sh),el('h3',{},tit||'Verlauf'),chart||lineX(ln,lab)];
 const pe=(u,r)=>u.p.map((a,i)=>[i+1,a&&a.length?sum(a):null]).filter(q=>q[1]!=null&&(!r||q[0]>(r-1)*u.P&&q[0]<=r*u.P));
-function dayChart(ru){const m={};ru.forEach(u=>{const q=m[u.date]=m[u.date]||[0,0];q[0]+=tot(u);q[1]+=done(u)});const ds=Object.keys(m).sort();return ds.length<ru.length?[el('h3',{},'Schnitt je Tag (alle Aufschreibungen des Tages)'),lineX(ds.map(d=>Math.round(m[d][0]/m[d][1]*100)/100),ds.map(sd))]:[]}
+function dayChart(ru){const m={};ru.forEach(u=>{const q=m[u.date]=m[u.date]||[0,0];q[0]+=tot(u);q[1]+=done(u)});const ds=Object.keys(m).sort();return ds.length<ru.length?[el('h3',{},'Schnitt je Tag (alle Aufschreibungen des Tages)'),scoreChart(ds.map(d=>m[d][0]/m[d][1]),ds.map(sd),ds.map(d=>({title:fmt(d),detail:arrowInfo(...m[d])})))]:[]}
 /* Zettel */
 function cards(u){const t=tot(u),dn=done(u),av=dn?t/dn:0,sh=shots(u),zr=Math.floor(av),z=sh.length&&zr>0?Math.round(100*sh.filter(s=>s.v>=zr).length/sh.length)+'%':'0%';
 return el('div',{class:'cards'},[[`${t} / ${mx(u)}`,'Punkte'],[av.toFixed(1),'Erfolgszone'],[z,'in Zone '+zr],[`${Math.round(av*mx(u)/10)} / ${mx(u)}`,'Projektion']].map(([a,b])=>el('div',{class:'card'},el('b',{},a),el('small',{},b))))}
@@ -111,17 +182,11 @@ function home(box){
  if(!us.length)box.append(el('div',{class:'box'},'Noch keine Einheiten. Tippe auf „Neu“, um zu starten.'));else{
  const diagram=plot(sh),expand=el('button',{class:'enlarge','aria-label':'Trefferbild vergrößern',onclick:()=>{diagram.parentNode.classList.toggle('large')}},icon('M4 10V4h6m4 0h6v6M4 14v6h6m4 0h6v-6',19));
  diagram.onclick=()=>expand.click();
- const points=ru.map(u=>Math.round(tot(u)/done(u)*100)/100);
- const tools=charts(sh,points,ru.map(u=>sd(u.date)),'Schnitt je Aufschreiben');
+ const points=ru.map(u=>tot(u)/done(u)),dates=ru.map(u=>sd(u.date));
+ const info=ru.map(u=>({title:fmt(u.date)+' · '+u.title,detail:arrowInfo(tot(u),done(u))}));
+ const tools=charts(sh,points,dates,'Schnitt je Aufschreiben',scoreChart(points,dates,info));
  const hero=el('section',{class:'box summary'},el('div',{class:'row'},el('h3',{},'Trefferbild'),expand),el('div',{class:'overview'},diagram,tools.shift()));
- const graph=el('div',{class:'spark'});
- if(points.length>=2){
- let max=Math.max(...points),min=Math.min(...points);
- let xy=points.map((y,i)=>[39+i*305/(points.length-1),54-44*(y-min)/Math.max(.1,max-min)]),p=xy.map(pair=>pair.join(',')).join(' ');
- graph.innerHTML='<svg viewBox="0 0 350 66"><defs><linearGradient id="wash" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#50c5ff" stop-opacity=".26"/><stop offset="1" stop-color="#50c5ff" stop-opacity="0"/></linearGradient></defs><path d="M39 10H344 M39 32H344 M39 54H344" stroke="#37506b" stroke-dasharray="3 4"/><g fill="#acc6dc" font-size="11"><text x="0" y="13">'+nf(max,2)+'</text><text x="0" y="57">'+nf(max-Math.max(.1,max-min),2)+'</text></g><polygon points="39,66 '+p+' 344,66" fill="url(#wash)"/><polyline fill="none" points="'+p+'" stroke="#63c6ff" stroke-width="2.6" stroke-linejoin="round"/>'+xy.map(([x,y],i)=>'<circle cx="'+x+'" cy="'+y+'" r="4" fill="'+(i===xy.length-1?'#ffcf60':'#90dcff')+'" stroke="#12304c" stroke-width="1.8"/>').join('')+'</svg>';
- graph.append(el('div',{class:'row'},el('small',{},sd(ru[0].date)),el('small',{},sd(ru[ru.length-1].date))));
- hero.append(el('div',{class:'row trendhead'},el('strong',{},'Schnitt je Einheit'),el('small',{},'Zuletzt  '+nf(points[points.length-1],2))),graph)
- }
+ if(points.length)hero.append(el('div',{class:'row trendhead'},el('strong',{},'Schnitt je Einheit'),el('small',{},'Zuletzt Ø '+decimalScore(points[points.length-1]))),scoreChart(points,dates,info,'average',true));
  hero.append(el('details',{class:'analysis'},el('summary',{},'Detaillierte Auswertung'),...tools,...dayChart(ru)));
  box.append(hero);
  box.append(el('div',{class:'row unithead'},el('h3',{},'Einheiten'),el('small',{},us.length+' gesamt')));
@@ -138,9 +203,13 @@ box.append(el('div',{class:'g np'},el('button',{class:'s',onclick:exp},'JSON sic
 box.append(navSettings(),backupPanel());
 }
 /* Zettel-Ansicht */
+function passChart(u,round){
+ const rows=pe(u,round);
+ return scoreChart(rows.map(q=>q[1]),rows.map(q=>q[0]),rows.map(([nr,rings])=>({title:'Passe '+nr,detail:arrowInfo(rings,u.p[nr-1].length)+' · Ø '+decimalScore(rings/u.p[nr-1].length)})),'rings')
+}
 function zettel(box){box.append(Liga.entry());const u=S.u;if(!u)return box.append('Keine Einheit gewählt.');const sh=shots(u),rs=[...Array(u.R)].map((_,r)=>r+1);
 box.append(el('div',{class:'bar'},el('span',{},u.title),el('span',{},fmt(u.date))),cards(u),sheet(u));
-if(u.mode<3){const f=S.rf?(u.p.slice((S.rf-1)*u.P,S.rf*u.P)).flat():sh;box.append(el('div',{class:'box'},el('h3',{},'Trefferbild'),LY(u)=='single'?plot(f):plotL(u,f),el('div',{class:'g'},[0,...rs].map(r=>el('button',{class:'s'+(S.rf==r?' on':''),onclick:()=>{S.rf=r;render()}},r||'Alle'))),...charts(f,pe(u,S.rf).map(q=>q[1]),pe(u,S.rf).map(q=>q[0]),'Ergebnis je Passe')));if(LY(u)!='single')box.append(spotStats(u,f))}
+if(u.mode<3){const f=S.rf?(u.p.slice((S.rf-1)*u.P,S.rf*u.P)).flat():sh;box.append(el('div',{class:'box'},el('h3',{},'Trefferbild'),LY(u)=='single'?plot(f):plotL(u,f),el('div',{class:'g'},[0,...rs].map(r=>el('button',{class:'s'+(S.rf==r?' on':''),onclick:()=>{S.rf=r;render()}},r||'Alle'))),...charts(f,pe(u,S.rf).map(q=>q[1]),pe(u,S.rf).map(q=>q[0]),'Ergebnis je Passe',passChart(u,S.rf))));if(LY(u)!='single')box.append(spotStats(u,f))}
 unitDetails(u,box);box.append(check('Trefferbild und Charts im PDF mit ausgeben',u.printAnalysis,async v=>{u.printAnalysis=v;await save(u)}),el('p',{class:'np'},'Druckfähiger Schusszettel mit Unterschriftenfeldern. Für nummerierte Pfeile werden automatisch separate Pfeilanalyse-Seiten ergänzt. Vorgaben des Veranstalters prüfen; bei Ringberührung zählt der höhere Wert. Fotoergebnisse vor Abgabe kontrollieren.'));box.append(el('div',{class:'g np'},el('button',{class:'s',onclick:()=>printSheet(u)},'PDF / Drucken'),el('button',{class:'s',onclick:()=>{S.p=Array.from({length:u.R*u.P},(_,i)=>i).find(i=>(u.p[i]||[]).length<u.A)??0;go('live')}},'Weiter erfassen'),el('button',{class:'s',onclick:()=>deleteUnit(u)},'Löschen')))}
 /* Foto-Auswertung: Kalibrierung per Antippen → automatische Pfeilerkennung → Kontrolle/Korrektur → Übernahme (ohne OpenCV) */
 const PH={dev:110,minCm:.8,maxDark:55,maxMask:.3}; /* Stellschrauben: dev = Farbabweichung (kleiner = empfindlicher), minCm = kleinste Pfeilspur in cm, maxDark = Mindesthelligkeit, maxMask = Warnschwelle bei unruhigem Bild */

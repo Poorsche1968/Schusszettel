@@ -191,9 +191,6 @@
 .home-view .card:nth-child(3) b{color:#ffcf60}
 .home-view .trendhead{padding-top:14px;border-top:1px solid #294968}
 .home-view .trendhead small{color:#afcde5;font-size:13px}
-.home-view .spark{margin:10px 0 12px}
-.home-view .spark svg{display:block;width:100%}
-.home-view .spark small{color:#a5bfd8;font-size:12px}
 .home-view .analysis{border-top:1px solid #294968}
 .home-view .analysis summary{color:#85caff;cursor:pointer;font-size:15px;font-weight:600;list-style:none;padding:14px 0}
 .home-view .analysis summary:after{content:'⌄';float:right}
@@ -213,7 +210,6 @@
 @media(max-width:370px){#app.home-view{padding-inline:10px}.home-head#hd{padding-inline:10px}.home-view .card b{font-size:19px}.home-view .cards{margin-left:9%}.home-view .it i{display:none}.home-view .card small{font-size:12px}.home-view .it small{font-size:11px}}
 .home-view .analysis summary::-webkit-details-marker{display:none}
 .home-view .analysis summary::marker{content:''}
-.home-view .spark .row{padding-left:10%}
 .home-view .card:last-child b{font-variant-numeric:tabular-nums}
 
 #lg-undo,#lg-undo button{touch-action:none}
@@ -227,3 +223,12 @@
 .home-view .overview{grid-template-columns:58% minmax(0,1fr)}
 .home-view .overview canvas{min-width:0}
 .home-view .sessions .sw:last-child{border:0}
+.score-plot{margin:6px auto 10px;width:100%;font-variant-numeric:tabular-nums}
+.score-plot svg{display:block;width:100%;cursor:pointer;touch-action:pan-y}
+.plot-info{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;margin-top:6px;text-align:center}
+.plot-info button{color:#98d7ff;background:#0b2947;border:1px solid #335979;border-radius:12px;width:44px;height:44px;font-size:26px;line-height:1;cursor:pointer;touch-action:manipulation}
+.plot-info button:disabled{opacity:.42}
+.plot-info strong,.plot-info small{display:block;font-size:13px;overflow-wrap:anywhere;line-height:1.45}
+.plot-info small,.plot-mean{color:#b4d2ec}
+.plot-info>div{padding:0 4px}
+.home-view .trendhead{flex-wrap:wrap}
