@@ -155,3 +155,7 @@
 .l-root .l-archive.sw-armed .sw-del{background:#b91d2e;font-weight:700;font-size:15px;padding-right:18px}
 #lg-undo{position:fixed;top:calc(env(safe-area-inset-top) + 10px);left:50%;transform:translateX(-50%);z-index:1100;display:flex;align-items:center;justify-content:space-between;width:min(94%,400px);background:#123a5e;border:1px solid #5981a3;border-radius:14px;box-shadow:0 4px 20px #0006;padding:4px 12px;font-size:14px}
 #lg-undo button{min-height:44px;touch-action:manipulation;cursor:pointer}
+.l-root .l-profile-row{margin:0;border-radius:8px}
+.l-root .l-person-link{width:100%;min-height:44px;background:var(--c);touch-action:pan-y;color:var(--t);text-align:left;border:0;padding:4px 3px 4px 0}
+.l-person-link span{font-size:14px;color:#86d9ff;font-weight:600;flex-shrink:0}
+.l-root .l-delete-profile{color:#ffb4ac;border-color:#bb645f}

@@ -4,7 +4,7 @@ const Liga=(()=>{
  let db=blank(),blocked=false;
  try{db=JSON.parse(localStorage.getItem(key))||blank()}catch{blocked=true}
  let d=db.days.find(x=>x.id===db.current),screen='menu',mi=0,index=0,cursor=null,who=null,season=false,clock=null,teamFilter=-1;
- const E=(...a)=>el(...a),div=(cls,...kids)=>E('div',{class:cls},...kids),group=(...k)=>div('lg',...k),box=(...k)=>div('box',...k),h=t=>E('h3',{},t),sub=t=>E('small',{},t),b=(t,fn,cls='s')=>E('button',{class:cls,onclick:fn,type:'button'},t),main=(t,f)=>b(t,f,'p'),link=(t,f)=>b(t,f,'l-link'),name=id=>db.people[id]?([db.people[id].first,db.people[id].last].join(' ').trim()):'Unbesetzt',avg=n=>n==null?'–':n.toFixed(2).replace('.',','),team=i=>d.teams[i]?.name||'–';
+ const E=(...a)=>el(...a),div=(cls,...kids)=>E('div',{class:cls},...kids),group=(...k)=>div('lg',...k),box=(...k)=>div('box',...k),h=t=>E('h3',{},t),sub=t=>E('small',{},t),b=(t,fn,cls='s')=>E('button',{class:cls,onclick:fn,type:'button'},t),main=(t,f)=>b(t,f,'p'),link=(t,f)=>b(t,f,'l-link'),name=id=>db.people[id]?([db.people[id].first,db.people[id].last].join(' ').trim()||'Ohne Namen'):'Unbesetzt',avg=n=>n==null?'–':n.toFixed(2).replace('.',','),team=i=>d.teams[i]?.name||'–';
  function save(){
   if(!blocked)try{localStorage.setItem(key,JSON.stringify(db));return true}catch{}
   if(!document.getElementById('lg-alert'))document.body.append(E('strong',{id:'lg-alert'},'Speichern fehlgeschlagen. Jetzt Liga-JSON sichern!'));
@@ -29,7 +29,7 @@ const Liga=(()=>{
  }
  function addPerson(first,last='',bow='',est=null){let id=uid();db.people[id]={id,first,last,bow,est};return id}
  function fresh(training,demo=false){
-  const ids=demo?['Lea Wolf','Jan Kern','Mia Roth','Ben Lenz','Pia Berg','Tom Hahn','Nina Reim','Lars Vogt','Eva Kurz','Luca Frei','Ina Koch','Max Beck','Lina Paul','Erik Brand'].map((l,i)=>Object.values(db.people).find(x=>x.demo&&name(x.id)===l)?.id||(()=>{let id=addPerson(...l.split(' '),'Recurve',9.6-i*.15);db.people[id].demo=true;return id})()):[];
+  const ids=demo?['Lea Wolf','Jan Kern','Mia Roth','Ben Lenz','Pia Berg','Tom Hahn','Nina Reim','Lars Vogt','Eva Kurz','Luca Frei','Ina Koch','Max Beck','Lina Paul','Erik Brand'].map((l,i)=>Object.values(db.people).find(x=>!x.removed&&x.demo&&name(x.id)===l)?.id||(()=>{let id=addPerson(...l.split(' '),'Recurve',9.6-i*.15);db.people[id].demo=true;return id})()):[];
   d={id:uid(),title:demo?'Beispieltraining':training?'Ligatraining':'Ligawettkampf',date:today(),place:'',club:'',league:'',season:String(new Date().getFullYear()),dist:18,day:1,training,size:3,k:demo?4:training?2:8,format:'all',mode:training?'random':'manual',pool:ids,locks:{},teams:[],matches:[],points:[2,1,0],order:'diff,h',minimum:0,quick:!training,shoot:false,demo};
   db.days.unshift(d);season=false;mi=0;teamFilter=-1;
   if(demo){distribute();schedule();show('plan')}else show('setup')
@@ -49,32 +49,43 @@ const Liga=(()=>{
    if(data.version!==1||!Array.isArray(data.days)||!data.people||Array.isArray(data.people))throw Error();
    for(const day of data.days){if(!day.pool.every(id=>data.people[id])||!day.teams.every(t=>Array.isArray(t.ids))||!Array.isArray(day.matches))throw Error();R.table(day);R.stats(day)}
    if(!confirm('Diese Liga-Sicherung als Ligabestand laden? Vorher wird der bisherige Ligabestand als Datei gesichert.'))return;
-   backup();clearTimeout(undoTimer);removedDays.length=0;document.getElementById('lg-undo')?.remove();db=data;d=db.days.find(x=>x.id===db.current)||db.days[0];mi=0;season=false;show('menu')
+   backup();clearTimeout(undoTimer);removals.length=0;document.getElementById('lg-undo')?.remove();db=data;d=db.days.find(x=>x.id===db.current)||db.days[0];mi=0;season=false;show('menu')
   }catch{alert('Keine passende Liga- oder Schusszettel-Sicherung.')}
  }
- const removedDays=[];
+ const removals=[];
  let undoTimer;
  function offerUndo(item){
-  removedDays.push(item);
+  removals.push(item);
   clearTimeout(undoTimer);
-  const clear=()=>{removedDays.length=0;document.getElementById('lg-undo')?.remove()};
+  const clear=()=>{removals.length=0;document.getElementById('lg-undo')?.remove()};
   undoTimer=setTimeout(clear,10000);
   document.getElementById('lg-undo')?.remove();
   const undo=b('Rückgängig',()=>{
    if(db!==item.store){clear();return}
    const previous=db.current;
-   const days=db.days.slice();
-   for(const entry of removedDays.slice().reverse()){
-    if(!days.includes(entry.day))days.splice(entry.at,0,entry.day);
+   const days=db.days.slice(),people={...db.people};
+   const restored=[];
+
+   for(const entry of removals.slice().reverse()){
+    if(entry.person){
+     const {person,drafts}=entry;
+     people[person.id]=person;
+     for(const {day,at} of drafts)if(!day.scheduled&&!day.matches.length&&!day.pool.includes(person.id)){
+      day.pool.splice(at,0,person.id);restored.push([day,person.id])
+     }
+    }else if(!days.includes(entry.day))days.splice(entry.at,0,entry.day);
    }
-   const before=db.days;
-   db.days=days;
-   if(!d)db.current=removedDays.find(x=>x.active)?.day.id??null;
-   if(!save()){db.days=before;db.current=previous;return}
+   const before=db.days,profiles=db.people;
+   db.days=days;db.people=people;
+   if(!d)db.current=removals.find(x=>x.active)?.day.id??null;
+   if(!save()){
+    for(const [day,id] of restored)day.pool=day.pool.filter(x=>x!==id);
+    db.days=before;db.people=profiles;db.current=previous;return
+   }
    if(!d)d=db.days.find(x=>x.id===db.current);
-   clear();if(S.v==='liga'&&screen==='menu')refresh()
+   clear();if(S.v==='liga'&&['menu','pool','people','profile'].includes(screen))refresh()
   },'l-link');
-  document.body.append(E('div',{id:'lg-undo',role:'status'},E('span',{},removedDays.length===1?'Eintrag gelöscht':removedDays.length+' Einträge gelöscht'),undo))
+  document.body.append(E('div',{id:'lg-undo',role:'status'},E('span',{},removals.length===1?'Eintrag gelöscht':removals.length+' Einträge gelöscht'),undo))
  }
  function archiveRow(day){
   const progress=day.closed?'Beendet':day.matches.length?day.matches.filter(m=>R.result(m,day).done).length+'/'+day.matches.length+' fertig':'Entwurf';
@@ -99,13 +110,37 @@ const Liga=(()=>{
   return row
  }
  function menu(a){
-  a.append(div('l-hero',sub('SCHUSSZETTEL    /    LIGA · 37.6'),E('h2',{},'An die Schießlinie'),group(main('Wettkampf',()=>fresh(false)),b('Training',()=>fresh(true)))),
+  a.append(div('l-hero',sub('SCHUSSZETTEL    /    LIGA · 37.7'),E('h2',{},'An die Schießlinie'),group(main('Wettkampf',()=>fresh(false)),b('Training',()=>fresh(true)))),
    box(h('Schnellstart'),b('Beispiel mit 14 Schützen öffnen',()=>fresh(true,true)),sub('4 Teams, 2 Ersatzschützen, 6 Matches. Die Beispieldaten bleiben getrennt von der Leistungsberechnung.')),
    box(h('Wettkampftage & Archiv'),db.days.length?db.days.map(archiveRow):sub('Noch kein Wettkampftag.')),
    box(h('Schützen & Daten'),group(b('Profile und Vergleich',()=>show('people')),b('Liga sichern',backup)),E('label',{},'Liga-Sicherung laden oder Namen aus Schusszettel-JSON übernehmen',E('input',{type:'file',accept:'.json',onchange:e=>restore(e.target.files[0])})),sub('Die Liga hat eine eigene Sicherung. Alle Einträge bleiben in diesem Browser auf diesem Gerät.')))
  }
+ let profileBack='people';
+ function removePerson(person,direct=false){
+  const id=person.id;
+  if(db.people[id]!==person||person.removed)return;
+  if(!direct&&!confirm('Profil „'+name(id)+'“ löschen? Bestehende Spielpläne und Ergebnisse bleiben erhalten.'))return;
+  // A deleted day can still be restored while its undo message is visible.
+  const days=db.days.concat(removals.filter(x=>x.day).map(x=>x.day));
+  const drafts=[];
+  let referenced=false;
+  for(const day of days){
+   const at=day.pool.indexOf(id);
+   if(at<0)continue;
+   if(day.scheduled||day.matches.length||day.closed){referenced=true;continue}
+   drafts.push({day,at});day.pool.splice(at,1)
+  }
+  if(referenced)db.people[id]={id,first:person.first,last:person.last,bow:person.bow,removed:true};
+  else delete db.people[id];
+  if(!save()){
+   db.people[id]=person;for(const {day,at} of drafts)day.pool.splice(at,0,id);return
+  }
+  offerUndo({person,drafts,store:db});
+  vib();
+  if(screen==='profile')show(profileBack);else refresh()
+ }
  function people(a){
-  const setup=screen==='pool',list=Object.values(db.people).filter(p=>!setup||!p.demo||d.demo);
+  const setup=screen==='pool',list=Object.values(db.people).filter(p=>!p.removed&&(!setup||!p.demo||d.demo));
   const x={first:'',last:'',bow:'',est:null};
   a.append(box(h('Neues Profil'),group(field('Vorname',x,'first'),field('Nachname',x,'last')),group(field('Bogenklasse',x,'bow'),field('Ø je Pfeil (0–10)',x,'est','number')),main('Schützen hinzufügen',()=>{
    if(!x.first.trim()||x.est!=null&&!(x.est>=0&&x.est<=10))return alert('Vorname und ggf. Schnitt von 0 bis 10 angeben.');
@@ -115,7 +150,7 @@ const Liga=(()=>{
    const lines=E('textarea',{rows:4,placeholder:'Lea Wolf\nJan Kern\nMia Roth'});
    a.append(E('details',{class:'box'},E('summary',{},'Mehrere Namen einfügen'),sub('Eine Person je Zeile. Gleiche Namen bitte einzeln zuordnen.'),lines,b('Zur Anwesenheit hinzufügen',()=>{
     for(let n of new Set(lines.value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean))){
-     const known=Object.values(db.people).filter(p=>!p.demo&&name(p.id)===n);
+     const known=Object.values(db.people).filter(p=>!p.removed&&!p.demo&&name(p.id)===n);
      if(known.length>1){alert('Bitte manuell wählen · '+n);continue}
      const [first,...rest]=n.split(/\s+/);let id=known[0]?.id||addPerson(first,rest.join(' '));
      if(!d.pool.includes(id))d.pool.push(id)
@@ -135,16 +170,26 @@ const Liga=(()=>{
   if(known.length)panel.append(pick('Aus Einzelzetteln übernehmen','',[['','Namen wählen'],...known.map(n=>[n,n])],n=>{if(n){const [f,...l]=n.split(/\s+/);const id=addPerson(f,l.join(' '));if(setup)d.pool.push(id);refresh()}}));
   list.forEach(p=>{
    let label=name(p.id)+(p.bow?' · '+p.bow:'')+(p.demo?' (Demo)':'');
-   panel.append(group(setup?check(label,d.pool.includes(p.id),on=>{d.pool=on?[...d.pool,p.id]:d.pool.filter(id=>id!==p.id);refresh()}):E('strong',{},label),link('Profil ›',()=>{who=p.id;show('profile')})))
+   const open=()=>{profileBack=screen;who=p.id;show('profile')};
+   if(setup){
+    panel.append(group(check(label,d.pool.includes(p.id),on=>{d.pool=on?[...d.pool,p.id]:d.pool.filter(id=>id!==p.id);refresh()}),link('Profil ›',open)))
+   }else{
+    const face=E('button',{class:'lg l-person-link',type:'button'},E('strong',{},label),E('span',{},'Profil ›'));
+    const row=swipeRow(p,open,face,direct=>removePerson(p,direct),'Profil '+label+' löschen');
+    row.classList.add('l-archive','l-profile-row');panel.append(row)
+   }
   });a.append(panel);
   if(setup)a.append(main('Zur Mannschaftsaufstellung',()=>{if(d.pool.length<d.k*d.size)return alert('Es fehlen '+(d.k*d.size-d.pool.length)+' Personen. Teamzahl unter „Tag“ ändern.');clean();show('teams')}))
  }
  function profile(a){
-  let p=db.people[who];a.append(box(h('Profil'),group(field('Vorname',p,'first'),field('Nachname',p,'last')),group(field('Bogenklasse',p,'bow'),field('Schätzwert je Pfeil',p,'est','number')),sub('Änderungen gelten für diese Person über alle Einsätze hinweg.')));
+  let p=db.people[who];
+  if(p.removed)a.append(box(h(name(who)),sub('Profil gelöscht · bisherige Ergebnisse')));
+  else a.append(box(h('Profil'),group(field('Vorname',p,'first'),field('Nachname',p,'last')),group(field('Bogenklasse',p,'bow'),field('Schätzwert je Pfeil',p,'est','number')),sub('Änderungen gelten für diese Person über alle Einsätze hinweg.')));
   const history=box(h('Entwicklung nach Tagen'));
   db.days.filter(x=>x.pool.includes(who)).sort((a,b)=>a.date.localeCompare(b.date)).forEach(x=>{
    let y=R.stats(x).find(p=>p.id===who);history.append(b(fmt(x.date)+' · '+x.title+' · '+y.count+' Pfeile · Ø '+avg(y.avg),()=>{d=x;season=false;show('person')},'l-row'))
-  });a.append(history)
+  });a.append(history);
+  if(!p.removed)a.append(b('Profil löschen',()=>removePerson(p),'s l-delete-profile'))
  }
  const formats=[['all','Jeder gegen jeden'],['double','Hin- und Rückrunde'],['random','Zufällige Runden'],['ko','K.-o.-System'],['free','Freie Begegnungen'],['one','Einzelnes Match']];
  function setup(a){
@@ -221,6 +266,7 @@ const Liga=(()=>{
  function repeatDay(){
   const old=d;
   d={...copy(old),id:uid(),matches:[],revisions:[],decisions:{},closed:false,scheduled:false,date:today(),day:Math.min(4,old.day+1)};
+  d.pool=d.pool.filter(id=>!db.people[id]?.removed);clean();
   db.days.unshift(d);season=false;mi=0;show('setup')
  }
  function plan(a){
@@ -640,7 +686,7 @@ const Liga=(()=>{
    let m=d.matches[i],ends=p.ends.filter(e=>e.mi===i);
    a.append(box(h(m.ids.map(team).join(' – ')+' · '+score(m)),sub('Runde '+m.r+' · Ø '+avg(ends.length?R.total(ends.map(e=>e.sum))/(2*ends.length):null)),matrix([['Passe','Pfeil 1','Pfeil 2','Ringe'],...ends.map(e=>[e.k+1,...e.arrows.map((v,q)=>(v||'M')+' '+(e.marks[q]?.spot||'')),e.sum])])))
   }
-  a.append(group(b('Tage vergleichen',()=>show('profile')),b('PDF & Daten',()=>show('personExport'))))
+  a.append(group(b('Tage vergleichen',()=>{profileBack='person';show('profile')}),b('PDF & Daten',()=>show('personExport'))))
  }
  function output(a){
   const scope={matchExport:{mi},personExport:{who},teamExport:{team:teamFilter}}[screen]||{};
@@ -667,8 +713,8 @@ const Liga=(()=>{
   writeScore=null;clearInterval(clock);$('#hd').textContent='Liga';
   const root=div('l-root');a.append(root);
   if(screen!=='menu'){
-   let back=screen==='profile'&&d&&!d.matches.length?'pool':screen==='person'?'stats':screen==='line'||screen==='final'||screen==='live'?'plan':screen==='matchExport'?'final':screen==='personExport'?'person':screen==='teamExport'?'table':screen==='teams'?'pool':screen==='pool'?'setup':screen==='setup'&&d?.scheduled?'plan':'menu';
-   if(screen!=='live')root.append(group(link('‹ '+({menu:'Liga',pool:'Anwesenheit',setup:'Tag',plan:'Matches',stats:'Rangliste',final:'Ergebnis',person:'Einzelwertung',table:'Tabelle'}[back]),()=>show(back)),link('Sichern',backup)));
+   let back=screen==='profile'?profileBack:screen==='person'?'stats':screen==='line'||screen==='final'||screen==='live'?'plan':screen==='matchExport'?'final':screen==='personExport'?'person':screen==='teamExport'?'table':screen==='teams'?'pool':screen==='pool'?'setup':screen==='setup'&&d?.scheduled?'plan':'menu';
+   if(screen!=='live')root.append(group(link('‹ '+({menu:'Liga',people:'Schützenliste',pool:'Anwesenheit',setup:'Tag',plan:'Matches',stats:'Rangliste',final:'Ergebnis',person:'Einzelwertung',table:'Tabelle'}[back]),()=>show(back)),link('Sichern',backup)));
    if(['table','plan','stats','export'].includes(screen))root.append(div('l-tabs',...['plan','table','stats','export'].map((s,i)=>b(['Matches','Tabelle','Schützen','Export'][i],()=>show(s),'s'+(screen===s?' on':'')))));
   }
   root.classList.toggle('l-live',screen==='live');
