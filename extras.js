@@ -205,12 +205,19 @@ function swipeRow(u,onOpen,fg,onDelete=null,deleteLabel="Einheit löschen"){
   const OPEN=96,row=el('div',{class:'sw'}),del_=el('button',{class:'sw-del','aria-label':deleteLabel},'Löschen');
   fg.classList.add('sw-fg');row.append(del_,fg);
   let x0=0,y0=0,base=0,dx=0,drag=false,tracking=false,moved=false,open=false;
-  const set=v=>{dx=v;fg.style.transform=v?`translateX(${v}px)`:'';del_.style.display=v?'flex':'none';};
+  let armed=false,threshold=0,pointer;
+  const set=v=>{
+    if(onDelete&&armed!==(-v>=threshold&&threshold>0)){
+      armed=!armed;row.classList.toggle('sw-armed',armed);
+      del_.textContent=armed?'Loslassen zum Löschen':'Löschen';
+      if(armed)vib()
+    }
+    dx=v;fg.style.transform=v?`translateX(${v}px)`:'';del_.style.display=v?'flex':'none';};
   const close=()=>{open=false;fg.classList.remove('drag');set(0);if(swOpen===api)swOpen=null;};
   const api={close};
-  const remove=async()=>{
+  const remove=async(direct=false)=>{
     if(row.dataset.gone)return;
-    if(onDelete){close();onDelete();return;}
+    if(onDelete){close();onDelete(direct);return;}
     row.dataset.gone='1';vib();
     fg.classList.remove('drag');fg.style.transform='translateX(-100%)';
     row.style.height=row.offsetHeight+'px';
@@ -220,12 +227,14 @@ function swipeRow(u,onOpen,fg,onDelete=null,deleteLabel="Einheit löschen"){
   del_.style.display='none';
   del_.addEventListener('click',e=>{e.stopPropagation();remove();});
   fg.addEventListener('pointerdown',e=>{
+    if(!e.isPrimary&&e.pointerType==='touch')return;
     if(e.pointerType==='mouse'&&e.button!==0)return;
     if(swOpen&&swOpen!==api)swOpen.close();
+    pointer=e.pointerId;threshold=Math.min(240,Math.max(156,row.offsetWidth*.55));
     tracking=true;drag=false;moved=false;x0=e.clientX;y0=e.clientY;base=open?-OPEN:0;
   });
   fg.addEventListener('pointermove',e=>{
-    if(!tracking)return;
+    if(!tracking||e.pointerId!==pointer)return;
     const mx=e.clientX-x0,my=e.clientY-y0;
     if(!drag){
       if(Math.abs(mx)<8)return;
@@ -234,16 +243,17 @@ function swipeRow(u,onOpen,fg,onDelete=null,deleteLabel="Einheit löschen"){
     }
     set(Math.max(-row.offsetWidth,Math.min(0,base+mx)));
   });
-  const end=()=>{
-    if(!tracking&&!drag)return;tracking=false;
+  const end=e=>{
+    if(e.pointerId!==pointer||(!tracking&&!drag))return;tracking=false;
     if(!drag)return;drag=false;fg.classList.remove('drag');
     const w=row.offsetWidth;
-    if(!onDelete&&dx<-w*0.5)remove();
+    if(armed)remove(true);
+    else if(!onDelete&&dx<-w*0.5)remove();
     else if(dx<-OPEN*0.6){open=true;swOpen=api;set(-OPEN);}
     else close();
     setTimeout(()=>{moved=false;},0);
   };
-  fg.addEventListener('pointerup',end);fg.addEventListener('pointercancel',()=>{tracking=drag=false;close()});
+  fg.addEventListener('pointerup',end);fg.addEventListener('pointercancel',e=>{if(e.pointerId===pointer){tracking=drag=false;close()}});
   if(onDelete)fg.addEventListener('keydown',e=>{
     if(e.key==='Escape')close();
     if(e.key==='Delete'){e.preventDefault();remove()}

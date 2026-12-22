@@ -49,8 +49,32 @@ const Liga=(()=>{
    if(data.version!==1||!Array.isArray(data.days)||!data.people||Array.isArray(data.people))throw Error();
    for(const day of data.days){if(!day.pool.every(id=>data.people[id])||!day.teams.every(t=>Array.isArray(t.ids))||!Array.isArray(day.matches))throw Error();R.table(day);R.stats(day)}
    if(!confirm('Diese Liga-Sicherung als Ligabestand laden? Vorher wird der bisherige Ligabestand als Datei gesichert.'))return;
-   backup();db=data;d=db.days.find(x=>x.id===db.current)||db.days[0];mi=0;season=false;show('menu')
+   backup();clearTimeout(undoTimer);removedDays.length=0;document.getElementById('lg-undo')?.remove();db=data;d=db.days.find(x=>x.id===db.current)||db.days[0];mi=0;season=false;show('menu')
   }catch{alert('Keine passende Liga- oder Schusszettel-Sicherung.')}
+ }
+ const removedDays=[];
+ let undoTimer;
+ function offerUndo(item){
+  removedDays.push(item);
+  clearTimeout(undoTimer);
+  const clear=()=>{removedDays.length=0;document.getElementById('lg-undo')?.remove()};
+  undoTimer=setTimeout(clear,10000);
+  document.getElementById('lg-undo')?.remove();
+  const undo=b('Rückgängig',()=>{
+   if(db!==item.store){clear();return}
+   const previous=db.current;
+   const days=db.days.slice();
+   for(const entry of removedDays.slice().reverse()){
+    if(!days.includes(entry.day))days.splice(entry.at,0,entry.day);
+   }
+   const before=db.days;
+   db.days=days;
+   if(!d)db.current=removedDays.find(x=>x.active)?.day.id??null;
+   if(!save()){db.days=before;db.current=previous;return}
+   if(!d)d=db.days.find(x=>x.id===db.current);
+   clear();if(S.v==='liga'&&screen==='menu')refresh()
+  },'l-link');
+  document.body.append(E('div',{id:'lg-undo',role:'status'},E('span',{},removedDays.length===1?'Eintrag gelöscht':removedDays.length+' Einträge gelöscht'),undo))
  }
  function archiveRow(day){
   const progress=day.closed?'Beendet':day.matches.length?day.matches.filter(m=>R.result(m,day).done).length+'/'+day.matches.length+' fertig':'Entwurf';
@@ -59,13 +83,14 @@ const Liga=(()=>{
    d=day;mi=0;season=false;teamFilter=-1;
    show(day.closed?'table':day.matches.length||day.scheduled?'plan':'setup')
   };
-  const remove=()=>{
+  const remove=direct=>{
    const at=db.days.indexOf(day);
-   if(at<0||!confirm('„'+label+'“ löschen? Alle Matches und Ergebnisse dieses Tages werden gelöscht. Die Schützenprofile bleiben erhalten.'))return;
+   if(at<0||!direct&&!confirm('„'+label+'“ löschen? Alle Matches und Ergebnisse dieses Tages werden gelöscht. Die Schützenprofile bleiben erhalten.'))return;
    const previous=db.current;
    db.days.splice(at,1);
    if(d===day)db.current=null;
    if(!save()){db.days.splice(at,0,day);db.current=previous;return}
+   offerUndo({day,at,active:d===day,store:db});
    if(d===day){d=null;mi=index=0;cursor=null;season=false;teamFilter=-1}
    vib();refresh()
   };
