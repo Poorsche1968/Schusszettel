@@ -149,3 +149,6 @@
  #app.liga,.lp-modal{scrollbar-width:none}
  #app.liga::-webkit-scrollbar,.lp-modal::-webkit-scrollbar{display:none;width:0;height:0}
 }
+.l-archive.sw{margin:6px 0;border:0;border-radius:12px}
+.l-root .l-archive .l-row{margin:0;touch-action:pan-y}
+.l-root .l-archive .sw-del{padding:0 16px}

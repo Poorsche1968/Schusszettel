@@ -52,10 +52,31 @@ const Liga=(()=>{
    backup();db=data;d=db.days.find(x=>x.id===db.current)||db.days[0];mi=0;season=false;show('menu')
   }catch{alert('Keine passende Liga- oder Schusszettel-Sicherung.')}
  }
+ function archiveRow(day){
+  const progress=day.closed?'Beendet':day.matches.length?day.matches.filter(m=>R.result(m,day).done).length+'/'+day.matches.length+' fertig':'Entwurf';
+  const label=[day.title,fmt(day.date),progress].join(' · ');
+  const open=()=>{
+   d=day;mi=0;season=false;teamFilter=-1;
+   show(day.closed?'table':day.matches.length||day.scheduled?'plan':'setup')
+  };
+  const remove=()=>{
+   const at=db.days.indexOf(day);
+   if(at<0||!confirm('„'+label+'“ löschen? Alle Matches und Ergebnisse dieses Tages werden gelöscht. Die Schützenprofile bleiben erhalten.'))return;
+   const previous=db.current;
+   db.days.splice(at,1);
+   if(d===day)db.current=null;
+   if(!save()){db.days.splice(at,0,day);db.current=previous;return}
+   if(d===day){d=null;mi=index=0;cursor=null;season=false;teamFilter=-1}
+   vib();refresh()
+  };
+  const row=swipeRow(day,open,E('button',{type:'button',class:'l-row'},label),remove,label+' löschen');
+  row.classList.add('l-archive');
+  return row
+ }
  function menu(a){
   a.append(div('l-hero',sub('SCHUSSZETTEL    /    LIGA'),E('h2',{},'An die Schießlinie'),group(main('Wettkampf',()=>fresh(false)),b('Training',()=>fresh(true)))),
    box(h('Schnellstart'),b('Beispiel mit 14 Schützen öffnen',()=>fresh(true,true)),sub('4 Teams, 2 Ersatzschützen, 6 Matches. Die Beispieldaten bleiben getrennt von der Leistungsberechnung.')),
-   box(h('Wettkampftage & Archiv'),db.days.length?db.days.map(x=>b([x.title,fmt(x.date),x.closed?'Beendet':x.matches.length?x.matches.filter(m=>R.result(m,x).done).length+'/'+x.matches.length+' fertig':'Entwurf'].join('   ·   '),()=>{d=x;mi=0;season=false;teamFilter=-1;show(x.closed?'table':x.matches.length||x.scheduled?'plan':'setup')},'l-row')):sub('Noch kein Wettkampftag.')),
+   box(h('Wettkampftage & Archiv'),db.days.length?db.days.map(archiveRow):sub('Noch kein Wettkampftag.')),
    box(h('Schützen & Daten'),group(b('Profile und Vergleich',()=>show('people')),b('Liga sichern',backup)),E('label',{},'Liga-Sicherung laden oder Namen aus Schusszettel-JSON übernehmen',E('input',{type:'file',accept:'.json',onchange:e=>restore(e.target.files[0])})),sub('Die Liga hat eine eigene Sicherung. Alle Einträge bleiben in diesem Browser auf diesem Gerät.')))
  }
  function people(a){

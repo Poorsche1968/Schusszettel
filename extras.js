@@ -201,15 +201,17 @@ function photoAssignments(u,ph){
 
 /* Wischen zum Löschen (wie bei iOS-Erinnerungen): nach links ziehen, rot, „Löschen". */
 let swOpen=null;
-function swipeRow(u,onOpen,fg){
-  const OPEN=96,row=el('div',{class:'sw'}),del_=el('button',{class:'sw-del','aria-label':'Einheit löschen'},'Löschen');
+function swipeRow(u,onOpen,fg,onDelete=null,deleteLabel="Einheit löschen"){
+  const OPEN=96,row=el('div',{class:'sw'}),del_=el('button',{class:'sw-del','aria-label':deleteLabel},'Löschen');
   fg.classList.add('sw-fg');row.append(del_,fg);
   let x0=0,y0=0,base=0,dx=0,drag=false,tracking=false,moved=false,open=false;
   const set=v=>{dx=v;fg.style.transform=v?`translateX(${v}px)`:'';del_.style.display=v?'flex':'none';};
   const close=()=>{open=false;fg.classList.remove('drag');set(0);if(swOpen===api)swOpen=null;};
   const api={close};
   const remove=async()=>{
-    if(row.dataset.gone)return;row.dataset.gone='1';vib();
+    if(row.dataset.gone)return;
+    if(onDelete){close();onDelete();return;}
+    row.dataset.gone='1';vib();
     fg.classList.remove('drag');fg.style.transform='translateX(-100%)';
     row.style.height=row.offsetHeight+'px';
     setTimeout(()=>{row.style.height='0px';row.style.opacity='0';},180);
@@ -236,12 +238,16 @@ function swipeRow(u,onOpen,fg){
     if(!tracking&&!drag)return;tracking=false;
     if(!drag)return;drag=false;fg.classList.remove('drag');
     const w=row.offsetWidth;
-    if(dx<-w*0.5)remove();
+    if(!onDelete&&dx<-w*0.5)remove();
     else if(dx<-OPEN*0.6){open=true;swOpen=api;set(-OPEN);}
     else close();
     setTimeout(()=>{moved=false;},0);
   };
-  fg.addEventListener('pointerup',end);fg.addEventListener('pointercancel',end);
+  fg.addEventListener('pointerup',end);fg.addEventListener('pointercancel',()=>{tracking=drag=false;close()});
+  if(onDelete)fg.addEventListener('keydown',e=>{
+    if(e.key==='Escape')close();
+    if(e.key==='Delete'){e.preventDefault();remove()}
+  });
   fg.addEventListener('click',e=>{
     if(moved){e.stopPropagation();return;}
     if(open){close();return;}
