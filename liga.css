@@ -232,3 +232,14 @@
 .plot-info small,.plot-mean{color:#b4d2ec}
 .plot-info>div{padding:0 4px}
 .home-view .trendhead{flex-wrap:wrap}
+.profiles .prof-face{display:flex;align-items:center;gap:12px;padding:12px 4px;color:var(--t);background:var(--c);border:none;width:100%;text-align:left;font-size:16px}
+.prof-face>span{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:50%;background:#286eb1;color:white;font-weight:700}
+.prof-face>div{flex:1;overflow-wrap:anywhere;min-width:0}
+.prof-face>b{color:#86d3ff;font-size:24px}
+.profiles small{display:block;margin:6px 0;line-height:1.35}
+.profiles .prof-star{color:#ffcf60}
+.profiles :is(.p,.s){margin-top:9px;min-height:44px}
+.profiles .prof-delete{color:#ffb4ad}
+.profiles .g>*{min-width:0}
+#app>.profiles.prof-editing~*{display:none}
+.profiles>.s{width:100%}

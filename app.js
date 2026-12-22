@@ -161,15 +161,15 @@ function tmr(){if(tEnd){tEnd=0;clearInterval(tIv);render();return}const u=S.u;tE
 /* Neue Einheit */
 const stp=(k,l,lo=1)=>el('div',{},el('label',{},l),el('div',{class:'st'},el('button',{class:'s',onclick:()=>{N[k]=Math.max(lo,N[k]-1);render()}},'−'),el('b',{},N[k]),el('button',{class:'s',onclick:()=>{N[k]=Math.min(k==='A'?36:k==='P'?36:12,N[k]+1);render()}},'+')));
 const opt=(k,l,o)=>el('div',{},el('label',{},l),el('div',{class:'g'},o.map(([v,t])=>el('button',{class:'s'+(N[k]===v?' on':''),onclick:()=>{N[k]=v;if(k=='face'&&v!=40)N.lay='single';if(k=='place')Object.assign(N,v=='Halle'?{face:40,dist:18,R:2,P:10,A:3,lay:'single'}:{face:122,dist:70,R:1,P:6,A:6,lay:'single'});render()}},t))));
-function neu(box){box.append(el('div',{class:'box'},opt('type','Art',[['Training','Training'],['Wettbewerb','Wettbewerb']]),opt('place','Ort',[['Freiluft','Freiluft'],['Halle','Halle']])),
+function neu(box){Profiles.init();box.append(el('div',{class:'box'},opt('type','Art',[['Training','Training'],['Wettbewerb','Wettbewerb']]),opt('place','Ort',[['Freiluft','Freiluft'],['Halle','Halle']])),
 N.type=='Wettbewerb'?el('div',{class:'box'},el('label',{style:'margin-top:0'},'Wettkampfort'),el('input',{type:'text',placeholder:'z. B. Göttingen, Schützenverein …',value:N.loc,oninput:e=>N.loc=e.target.value})):document.createDocumentFragment(),el('div',{class:'box'},el('h3',{},'Aufbau'),el('div',{class:'bar'},el('span',{},'Max. Punkte'),el('b',{},N.R*N.P*N.A*10)),el('div',{class:'g'},stp('R','Runden'),stp('P','Passen'),stp('A','Pfeile'))),
 el('div',{class:'box'},opt('mode','Eingabe',[[1,'Pfeile auf die Auflage ziehen'],[2,'Pfeil für Pfeil'],[3,'Summe je Passe'],[4,'Summe je Durchgang']]),opt('face','Auflage (Vollauflage)',[[122,'122 cm'],[80,'80 cm'],[60,'60 cm'],[40,'40 cm']]),N.face==40?opt('lay','Spot-Variante',[['single','Vollauflage'],['triple','3er-Spot'],['vegas','Vegas-Spot']]):null,
 el('label',{},'Distanz (m)'),el('input',{type:'number',value:N.dist,onchange:e=>N.dist=+e.target.value||N.dist}),opt('bow','Bogenklasse',[['Recurve','Recurve'],['Compound','Compound'],['Blank','Blank']]),el('label',{},'Datum'),el('input',{type:'date',value:N.date,onchange:e=>N.date=e.target.value})),
 el('div',{class:'box'},el('h3',{},'Bedingungen (optional)'),N.place==='Freiluft'?el('div',{},check('Wetter beim Start per Standort abrufen',N.autoWeather,v=>N.autoWeather=v),el('small',{},'Der Browser fragt nach Standortzugriff. Koordinaten werden zum Wetterabruf an Open-Meteo übermittelt.')):null,opt('wx','Wetter',[['sun','☀️'],['cloud','☁️'],['rain1','🌦'],['rain','🌧']]),opt('wind','Wind',[[0,'0'],[1,'leicht'],[2,'mittel'],[3,'stark']]),el('label',{},`Temperatur: ${N.temp} °C`),el('input',{type:'range',min:-10,max:45,value:N.temp,oninput:e=>{N.temp=+e.target.value;e.target.previousSibling.textContent=`Temperatur: ${N.temp} °C`}})),
-el('button',{class:'p',onclick:async()=>{const u={...N,...(N.lay==='vegas'?{vegasTopFirst:true}:{}),id:Date.now(),title:N.type=='Wettbewerb'&&N.loc?`${N.loc} · ${N.dist} m`:`${N.type} · ${N.dist} m`,p:[],sums:[],equipment:structuredClone(material.equipment.find(e=>e.id===N.equipmentId)||null)};u.arrowSet=u.arrowSet||u.equipment?.arrowSet||'';S.u=u;S.p=0;S.sp=0;S.z=1;S.fx=S.fy=0;await save(u);go('live');if(u.autoWeather)fetchWeather(u)}},'Einheit erstellen'));extraNew(box);box.prepend(Liga.entry())}
+el('button',{class:'p',onclick:async()=>{const u={...N,...(N.lay==='vegas'?{vegasTopFirst:true}:{}),id:Date.now(),title:N.type=='Wettbewerb'&&N.loc?`${N.loc} · ${N.dist} m`:`${N.type} · ${N.dist} m`,p:[],sums:[],equipment:structuredClone(material.equipment.find(e=>e.id===N.equipmentId)||null)};u.arrowSet=u.arrowSet||u.equipment?.arrowSet||'';S.u=u;S.p=0;S.sp=0;S.z=1;S.fx=S.fy=0;await save(u);Profiles.completed();go('live');if(u.autoWeather)fetchWeather(u)}},'Einheit erstellen'));extraNew(box);box.prepend(Profiles.panel(),Liga.entry())}
 /* Start */
 const dl=async(n,t)=>{const b=new Blob([t],{type:'application/json'}),f=new File([b],n,{type:'application/json'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});}else{const url=URL.createObjectURL(b),a=el('a',{href:url,download:n});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)}};
-const exp=async()=>{try{const createdAt=new Date().toISOString();await dl(`schusszettel-${today()}.json`,JSON.stringify({v:3,createdAt,units:S.units,clicks:Object.values(S.k),material}));localStorage.bk=Date.now();render()}catch(e){if(e.name!=='AbortError')alert('Sicherung fehlgeschlagen: '+e.message)}};
+const exp=async()=>{try{const createdAt=new Date().toISOString();await dl(`schusszettel-${today()}.json`,JSON.stringify({v:3,createdAt,units:S.units,clicks:Object.values(S.k),material,profiles:Profiles.backup()}));localStorage.bk=Date.now();render()}catch(e){if(e.name!=='AbortError')alert('Sicherung fehlgeschlagen: '+e.message)}};
 function home(box){
  box.classList.add('home-view');
  const icon=(path,w=22,color='currentColor')=>el('i',{html:'<svg width="'+w+'" height="'+w+'" viewBox="0 0 24 24" fill="none" stroke="'+color+'" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></svg>'});
@@ -178,7 +178,8 @@ function home(box){
  const cup='M6 3h12v5a6 6 0 0 1-12 0ZM6 5H2q0 7 6 7m10-7h4q0 7-6 7M12 14v6m-5 1h10';
  const league=Liga.entry();league.prepend(icon(cup,24,'#ffcf60'));box.append(league);
  box.append(el('div',{class:'filter'},[['all','Alle'],['Halle','Halle'],['Freiluft','Freiluft']].map(([v,t])=>el('button',{class:S.f===v?'active':'',onclick:()=>{S.f=v;render()}},t))));
- const us=S.units.filter(u=>S.f=='all'||u.place==S.f).sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id),sh=us.flatMap(shots),ru=[...us].reverse().filter(u=>done(u));
+ const profiles=Profiles.selector();if(profiles)box.append(profiles);
+ const us=S.units.filter(Profiles.accept).filter(u=>S.f=='all'||u.place==S.f).sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id),sh=us.flatMap(shots),ru=[...us].reverse().filter(u=>done(u));
  if(!us.length)box.append(el('div',{class:'box'},'Noch keine Einheiten. Tippe auf „Neu“, um zu starten.'));else{
  const diagram=plot(sh),expand=el('button',{class:'enlarge','aria-label':'Trefferbild vergrößern',onclick:()=>{diagram.parentNode.classList.toggle('large')}},icon('M4 10V4h6m4 0h6v6M4 14v6h6m4 0h6v-6',19));
  diagram.onclick=()=>expand.click();
@@ -193,7 +194,7 @@ function home(box){
  const rows=us.map(u=>{
   const open=()=>{S.u=u;S.p=0;S.rf=0;go('sheet')};
   const symbol=icon(u.place==='Halle'?'M3 21V8l9-5 9 5v13H3Zm5 0V11h8v10':'M2 20 9 6l4 8 3-5 6 11ZM17 4h.1',20);
-  const info=[fmt(u.date),u.place,u.dist?u.dist+' m':'',u.face?u.face+' cm':'',LY(u)==='triple'?'3er-Spot':LY(u)==='vegas'?'Vegas':'',u.loc].filter(Boolean).join(' · ');
+  const info=[fmt(u.date),u.archer,u.place,u.dist?u.dist+' m':'',u.face?u.face+' cm':'',LY(u)==='triple'?'3er-Spot':LY(u)==='vegas'?'Vegas':'',u.loc].filter(Boolean).join(' · ');
   const face=el('button',{type:'button',class:'it'},symbol,el('div',{},u.title,el('small',{},info)),el('b',{},tot(u),el('span',{},' / '+mx(u))));
   return swipeRow(u,open,face,direct=>deleteUnit(u,direct),u.title+' vom '+fmt(u.date)+' löschen')
  });

@@ -18,8 +18,8 @@ function extraNew(box){
     field('Schaftdurchmesser (mm)',N.shaftMm,v=>N.shaftMm=Math.max(1,Math.min(12,v)),'number'),
     choice('Equipment',N.equipmentId||'',[['','Ohne Zuordnung'],...material.equipment.map(e=>[e.id,e.name])],v=>{N.equipmentId=v;render()}),
     field('Pfeilset (Name)',N.arrowSet||'',v=>N.arrowSet=v),
-    field('Schütze / Schützin',N.archer,v=>N.archer=v),field('Verein',N.club,v=>N.club=v),
-    field('Wettkampf / Klasse',N.competition,v=>N.competition=v),field('Startnummer / Scheibe',N.targetNo,v=>N.targetNo=v),
+    ...(N.profileId?[]:[field('Schütze / Schützin',N.archer,v=>N.archer=v),field('Verein',N.club,v=>N.club=v),field('Wettkampfklasse',N.division,v=>N.division=v)]),
+    field('Wettkampf',N.competition,v=>N.competition=v),field('Startnummer / Scheibe',N.targetNo,v=>N.targetNo=v),
     field('Trainingsnotizen',N.notes,v=>N.notes=v),field('Timer je Passe (Sekunden)',N.timerSeconds||240,v=>N.timerSeconds=Math.max(10,Math.min(600,v)),'number'));
 
   box.insertBefore(b,box.lastElementChild);
@@ -84,12 +84,13 @@ function arrowAnalysis(units){const groups=AppCore.arrowGroups(units);const comp
 let trendFilter={place:'Freiluft',dist:'',bow:'',face:'',from:'',to:'',period:'month'};
 function trendsView(box){box.append(Liga.entry());const f=trendFilter,b=el('div',{class:'box'},el('h3',{},'Wochen & Monate'));
   const select=(k,l,opts)=>choice(l,f[k],opts,v=>{f[k]=v;render()});
+  const profiles=Profiles.selector();if(profiles)b.append(profiles);
   b.append(select('place','Saison',[['Freiluft','Freiluft'],['Halle','Halle']]),select('period','Zeitraum',[['week','Wochen (ab Montag)'],['month','Monate']]),
     select('dist','Distanz',[['','Alle'],...[...new Set(S.units.map(u=>u.dist))].sort((a,b)=>a-b).map(v=>[v,v+' m'])]),
     select('bow','Bogen',[['','Alle'],['Recurve','Recurve'],['Compound','Compound'],['Blank','Blank']]),
     select('face','Auflage',[['','Alle'],...[40,60,80,122].map(v=>[v,v+' cm'])]),
     field('Von',f.from,v=>{f.from=v;render()},'date'),field('Bis',f.to,v=>{f.to=v;render()},'date'));
-  const units=S.units.filter(u=>u.place===f.place&&(!f.dist||u.dist==f.dist)&&(!f.bow||u.bow===f.bow)&&(!f.face||u.face==f.face)&&(!f.from||u.date>=f.from)&&(!f.to||u.date<=f.to));
+  const units=S.units.filter(Profiles.accept).filter(u=>u.place===f.place&&(!f.dist||u.dist==f.dist)&&(!f.bow||u.bow===f.bow)&&(!f.face||u.face==f.face)&&(!f.from||u.date>=f.from)&&(!f.to||u.date<=f.to));
   const data=AppCore.trends(units,f.period),gold=data.filter(d=>d.goldRate!=null);
   b.append(el('h3',{},'Schnitt pro Pfeil'),scoreChart(data.map(d=>d.average),data.map(d=>d.key),data.map(d=>({title:d.key,detail:arrowInfo(d.sum,d.n)}))),el('h3',{},'Gold-Quote (9–10) in %'),scoreChart(gold.map(d=>d.goldRate),gold.map(d=>d.key),gold.map(d=>({title:d.key,detail:d.gold+' von '+d.individual+' im Gold'})),'gold'),
     el('small',{},'Gold-Quote nur aus einzeln erfassten Pfeilen. Summen fließen nur in den Schnitt ein.'),
@@ -119,7 +120,7 @@ async function fetchWeather(u){
   }catch(e){u.weatherError='Wetter nicht abrufbar: '+(e.message||'Standortzugriff abgelehnt.');}
   await save(u);if(S.u===u)render();
 }
-function unitDetails(u,box){const b=el('details',{class:'box np'},el('summary',{},'Material, Wetter & Tagebuch'));b.append(field('Notizen',u.notes,async v=>{u.notes=v;await save(u)}),field('Schütze / Schützin',u.archer,async v=>{u.archer=v;await save(u)}),field('Verein',u.club,async v=>{u.club=v;await save(u)}),field('Wettkampf / Klasse',u.competition,async v=>{u.competition=v;await save(u)}),field('Startnummer / Scheibe',u.targetNo,async v=>{u.targetNo=v;await save(u)}));
+function unitDetails(u,box){const b=el('details',{class:'box np'},el('summary',{},'Material, Wetter & Tagebuch'));b.append(field('Notizen',u.notes,async v=>{u.notes=v;await save(u)}),field('Schütze / Schützin',u.archer,async v=>{u.archer=v;await save(u)}),field('Verein',u.club,async v=>{u.club=v;await save(u)}),field('Wettkampfklasse',u.division,async v=>{u.division=v;await save(u)}),field('Wettkampf',u.competition,async v=>{u.competition=v;await save(u)}),field('Startnummer / Scheibe',u.targetNo,async v=>{u.targetNo=v;await save(u)}));
   b.append(el('p',{},u.equipment?Object.entries(u.equipment).filter(([k])=>k!=='id').map(([k,v])=>v).filter(Boolean).join(' · '):'Kein Equipment zugeordnet.'),el('p',{},'Pfeilset: '+(u.arrowSet||'–')));
   if(u.weather)b.append(el('p',{},`${u.weather.temperature} °C · ${u.weather.speed} km/h · Wind aus ${u.weather.direction}° · ${u.weather.time} ${u.weather.timezone||''}`),el('a',{href:'https://open-meteo.com/',target:'_blank',rel:'noopener'},'Wetterdaten: Open-Meteo'));
   if(u.weatherError)b.append(el('p',{},u.weatherError));
@@ -128,7 +129,7 @@ function unitDetails(u,box){const b=el('details',{class:'box np'},el('summary',{
 }
 function printSheet(u){
   const old=document.getElementById('print-sheet');if(old)old.remove();
-  const out=el('article',{id:'print-sheet'},el('h1',{},'Schusszettel'),el('p',{},[u.competition||u.title,fmt(u.date),u.loc].filter(Boolean).join(' · ')),el('p',{},'Name: '+(u.archer||'________________')+' · Verein: '+(u.club||'________________')),el('p',{},`${u.bow} · ${u.place} · ${u.dist} m · ${u.face} cm · Startnr./Scheibe: ${u.targetNo||'________'}`));
+  const out=el('article',{id:'print-sheet'},el('h1',{},'Schusszettel'),el('p',{},[u.competition||u.title,u.division,fmt(u.date),u.loc].filter(Boolean).join(' · ')),el('p',{},'Name: '+(u.archer||'________________')+' · Verein: '+(u.club||'________________')),el('p',{},`${u.bow} · ${u.place} · ${u.dist} m · ${u.face} cm · Startnr./Scheibe: ${u.targetNo||'________'}`));
   let total=0;
   for(let round=0;round<u.R;round++){
     const columns=Math.min(u.A,6),table=el('table'),head=['Passe',...Array.from({length:columns},(_,i)=>String(i+1)),'Summe','Gesamt',u.place==='Halle'?'10':'10+X',u.place==='Halle'?'9':'X'];
@@ -173,17 +174,18 @@ function backupPanel(){
     el('p',{},stamp?'Letzte Sicherungsdatei erstellt: '+new Date(stamp).toLocaleString('de-DE'):'Noch keine Sicherungsdatei erstellt.'),
     el('button',{class:'p',onclick:exp},'Jetzt Daten sichern'),
     el('label',{class:'s backup-load'},'Sicherung wiederherstellen',el('input',{type:'file',accept:'.json,application/json',onchange:async e=>{if(e.target.files[0])await restoreBackup(e.target.files[0]);}})),
-    el('small',{},'Enthält Einheiten, Pfeilnummern, Material, Visierbuch und Klicker. Speichere die JSON-Datei in Dateien oder deiner Cloud und lade sie auf dem neuen Handy. Prüfe, dass die Datei tatsächlich gespeichert wurde.'));
+    el('small',{},'Enthält Schützenprofile, Einheiten, Pfeilnummern, Material, Visierbuch und Klicker. Speichere die JSON-Datei in Dateien oder deiner Cloud und lade sie auf dem neuen Handy. Prüfe, dass die Datei tatsächlich gespeichert wurde.'));
 }
 async function restoreBackup(file){
   try{
     const j=AppCore.validateBackup(JSON.parse(await file.text()));
-    if(!confirm(j.units.length+' Einheiten und '+j.clicks.length+' Klickertage importieren? Gleiche Einträge werden ersetzt; andere bleiben erhalten.'))return;
+    const before=Profiles.backup(),combined=j.profiles?Profiles.merge(j.profiles):null;
+    if(!confirm((combined?j.profiles.items.length+' Schützenprofile, ':'')+j.units.length+' Einheiten und '+j.clicks.length+' Klickertage importieren? Gleiche Einträge werden ersetzt; andere bleiben erhalten.'))return;
     const merge=(old,items)=>[...new Map([...old,...items].map(e=>[e.id,e])).values()];
     const previous=material,next=j.material?{equipment:merge(material.equipment,j.material.equipment),sights:merge(material.sights,j.material.sights)}:material;
-    material=next;try{storeMaterial();const db=await DB;await new Promise((resolve,reject)=>{const t=db.transaction(['u','k'],'readwrite');t.oncomplete=resolve;t.onabort=()=>reject(t.error||Error('Import abgebrochen'));t.onerror=()=>reject(t.error);try{for(const u of j.units)t.objectStore('u').put({...u,p:u.p.map(p=>p||[])});for(const k of j.clicks)t.objectStore('k').put(k);}catch(e){t.abort();reject(e);}});}
-    catch(e){material=previous;storeMaterial();throw e;}
-    dismissNotice('units');S.units=await all();S.k=Object.fromEntries((await allK()).map(k=>[k.id,k]));S.u=null;S.ph=null;S.v='home';render();alert('Sicherung wiederhergestellt.');
+    material=next;let changed=false;try{storeMaterial();if(combined&&combined.items.length){Profiles.write(combined);changed=true}const db=await DB;await new Promise((resolve,reject)=>{const t=db.transaction(['u','k'],'readwrite');t.oncomplete=resolve;t.onabort=()=>reject(t.error||Error('Import abgebrochen'));t.onerror=()=>reject(t.error);try{for(const u of j.units)t.objectStore('u').put({...u,p:u.p.map(p=>p||[])});for(const k of j.clicks)t.objectStore('k').put(k);}catch(e){t.abort();reject(e);}});}
+    catch(e){material=previous;if(changed)Profiles.write(before);storeMaterial();throw e;}
+    Profiles.reset();dismissNotice('units');S.units=await all();S.k=Object.fromEntries((await allK()).map(k=>[k.id,k]));S.u=null;S.ph=null;S.v='home';render();alert('Sicherung wiederhergestellt.');
   }catch(e){alert(e.message||'Die Datei konnte nicht importiert werden.');}
 }
 function photoAssignments(u,ph){
