@@ -205,11 +205,14 @@ function swipeRow(u,onOpen,fg,onDelete=null,deleteLabel="Einheit löschen"){
   const OPEN=96,row=el('div',{class:'sw'}),del_=el('button',{class:'sw-del','aria-label':deleteLabel},'Löschen');
   fg.classList.add('sw-fg');row.append(del_,fg);
   let x0=0,y0=0,base=0,dx=0,drag=false,tracking=false,moved=false,open=false;
-  let armed=false,threshold=0,pointer;
+  // An open archive entry can be dragged further on either the label or the red action.
+  const surface=onDelete?row:fg;
+  const threshold=OPEN+40;
+  let armed=false,pointer;
   const set=v=>{
-    if(onDelete&&armed!==(-v>=threshold&&threshold>0)){
+    if(onDelete&&armed!==(-v>=threshold)){
       armed=!armed;row.classList.toggle('sw-armed',armed);
-      del_.textContent=armed?'Loslassen zum Löschen':'Löschen';
+      del_.textContent=armed?'Loslassen ✓':'Löschen';
       if(armed)vib()
     }
     dx=v;fg.style.transform=v?`translateX(${v}px)`:'';del_.style.display=v?'flex':'none';};
@@ -225,21 +228,21 @@ function swipeRow(u,onOpen,fg,onDelete=null,deleteLabel="Einheit löschen"){
     setTimeout(async()=>{try{await del(u.id);S.units=await all();}catch(e){alert('Löschen fehlgeschlagen: '+(e.message||e));}render();},460);
   };
   del_.style.display='none';
-  del_.addEventListener('click',e=>{e.stopPropagation();remove();});
-  fg.addEventListener('pointerdown',e=>{
+  del_.addEventListener('click',e=>{e.stopPropagation();if(!moved||!e.detail)remove();});
+  surface.addEventListener('pointerdown',e=>{
     if(!e.isPrimary&&e.pointerType==='touch')return;
     if(e.pointerType==='mouse'&&e.button!==0)return;
     if(swOpen&&swOpen!==api)swOpen.close();
-    pointer=e.pointerId;threshold=Math.min(240,Math.max(156,row.offsetWidth*.55));
+    pointer=e.pointerId;
     tracking=true;drag=false;moved=false;x0=e.clientX;y0=e.clientY;base=open?-OPEN:0;
   });
-  fg.addEventListener('pointermove',e=>{
+  surface.addEventListener('pointermove',e=>{
     if(!tracking||e.pointerId!==pointer)return;
     const mx=e.clientX-x0,my=e.clientY-y0;
     if(!drag){
       if(Math.abs(mx)<8)return;
       if(Math.abs(my)>Math.abs(mx)){tracking=false;return;}
-      drag=true;moved=true;fg.classList.add('drag');try{fg.setPointerCapture(e.pointerId);}catch{}
+      drag=true;moved=true;fg.classList.add('drag');try{surface.setPointerCapture(e.pointerId);}catch{}
     }
     set(Math.max(-row.offsetWidth,Math.min(0,base+mx)));
   });
@@ -247,13 +250,15 @@ function swipeRow(u,onOpen,fg,onDelete=null,deleteLabel="Einheit löschen"){
     if(e.pointerId!==pointer||(!tracking&&!drag))return;tracking=false;
     if(!drag)return;drag=false;fg.classList.remove('drag');
     const w=row.offsetWidth;
+    // A fast swipe can cross the threshold between the last move and release.
+    if(onDelete)set(Math.max(-w,Math.min(0,base+e.clientX-x0)));
     if(armed)remove(true);
     else if(!onDelete&&dx<-w*0.5)remove();
     else if(dx<-OPEN*0.6){open=true;swOpen=api;set(-OPEN);}
     else close();
     setTimeout(()=>{moved=false;},0);
   };
-  fg.addEventListener('pointerup',end);fg.addEventListener('pointercancel',e=>{if(e.pointerId===pointer){tracking=drag=false;close()}});
+  surface.addEventListener('pointerup',end);surface.addEventListener('pointercancel',e=>{if(e.pointerId===pointer){tracking=drag=false;close()}});
   if(onDelete)fg.addEventListener('keydown',e=>{
     if(e.key==='Escape')close();
     if(e.key==='Delete'){e.preventDefault();remove()}
