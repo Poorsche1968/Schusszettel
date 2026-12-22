@@ -86,7 +86,7 @@ const Profiles=(()=>{
    if(locked){card.append(el('small',{},'Lokale Profile können nicht geladen werden.'));return}
    if(current){
     const row=face(current);row.onclick=menu;
-    card.append(row,el('div',{class:'g'},button('Wechseln',menu),button('Bearbeiten',()=>edit(current))))
+    card.append(row,el('div',{class:'g'},button('Wechseln',menu),button('Bearbeiten',()=>edit(current))),history(current))
    }else{
     if(book.items.length)card.append(button('Profil auswählen',menu));
     card.append(button('＋ Neues Profil hinzufügen',()=>edit(),'p'),el('small',{},'Auch ohne Profil möglich. Deine Angaben bleiben in diesem Browser.'))
@@ -94,12 +94,74 @@ const Profiles=(()=>{
   }
   summary();return card
  }
+ // Assign only the records reviewed by the user. Recheck ownership inside
+ // the write transaction so a second tab cannot overwrite another profile.
+ const owner=u=>String(u.archer||'').trim().normalize().toLocaleLowerCase('de');
+ async function assignHistory(p,units){
+  const reviewed=new Map(units.map(u=>[u.id,owner(u)])),updated=new Map();
+  const db=await DB;
+  await new Promise((resolve,reject)=>{
+   const t=db.transaction('u','readwrite'),store=t.objectStore('u');
+   const snapshot=store.getAll();
+   t.oncomplete=()=>{S.units=snapshot.result;resolve()};
+   t.onabort=()=>reject(t.error||Error('Übernahme abgebrochen'));
+   snapshot.onsuccess=()=>{
+    for(const u of snapshot.result){
+     const name=reviewed.get(u.id);
+     if(u.profileId||owner(u)!==name)continue;
+     const fields={profileId:p.id};
+     if(!name)fields.archer=p.archer;
+     store.put(Object.assign(u,fields));updated.set(u.id,fields)
+    }
+   }
+  });
+  if(S.u&&updated.has(S.u.id))Object.assign(S.u,updated.get(S.u.id));
+  return updated.size
+ }
+ function history(p){
+  const free=S.units.filter(u=>!u.profileId);
+  if(!free.length)return null;
+  const names=new Map();
+  for(const u of free)if(owner(u)&&owner(u)!==owner(p))names.set(owner(u),u.archer);
+  const included=new Set(['',owner(p)]);
+  const selected=()=>free.filter(u=>included.has(owner(u)));
+  const count=el('small',{'aria-live':'polite'});
+  const take=button('Jetzigen Stand übernehmen',async()=>{
+   const units=selected();if(!units.length)return;
+   if(!confirm(count.textContent+' dem Profil „'+p.archer+'“ zuordnen? Ergebnisse und eingetragene Namen bleiben erhalten.'))return;
+   take.disabled=true;
+   try{
+    if(locked||localStorage.getItem(key)!==raw)throw Error('Profile geändert. Bitte neu laden.');
+    const n=await assignHistory(p,units);
+    if(n)filter=p.id;
+    render();
+    alert(n===1?'Eine Einheit übernommen.':n+' Einheiten übernommen.')
+   }catch(e){take.disabled=false;alert('Übernahme fehlgeschlagen. '+e.message)}
+  },'p');
+  function refresh(){
+   const a=selected();take.disabled=!a.length;
+   count.textContent=a.length+(a.length===1?' Einheit':' Einheiten')+' · '+a.reduce((n,u)=>n+done(u),0)+' Pfeile'
+  }
+  const box=el('div',{class:'profile-history'},el('strong',{},'Bisherige Einheiten'),el('small',{},'Ohne Profil, aus Halle und Freiluft. Ziel: '+p.archer));
+  if(names.size)box.append(el('details',{},el('summary',{},'Andere Namen einbeziehen ('+names.size+')'),
+   Array.from(names,([id,name])=>check(name,false,on=>{if(on)included.add(id);else included.delete(id);refresh()}))));
+  refresh();box.append(count,take);return box
+ }
+ function homePanel(){
+  const select=selector();if(!select)return null;
+  const box=el('details',{class:'box np profile-options'},el('summary',{},'Schützenprofil · '+select.querySelector('select').selectedOptions[0].textContent),select);
+  const target=get(filter)||get(book.primary);
+  if(target){
+   const action=history(target);if(action)box.append(action)
+  }
+  return box
+ }
  function selector(){
   const options=new Map(list().map(x=>[x.id,x.archer]));
   for(const u of S.units)if(u.profileId&&!options.has(u.profileId))options.set(u.profileId,(u.archer||'Profil')+' (Archiv)');
   if(!options.size){filter='';return null}
   if(filter!=='-'&&!options.has(filter))filter='';
-  return choice('Schützenprofil',filter,[['','Alle Profile'],...options,['-','Ohne Profil']],v=>{filter=v;render()})
+  return choice('Schützenprofil',filter,[['','Alle Profile'],...options,['-','Ohne Profil']],v=>{filter=v;render();if(S.v==='home')$('#app').scrollTop=0})
  }
  function merge(p){
   validate(p);
@@ -107,6 +169,6 @@ const Profiles=(()=>{
   for(const x of p.items)items.set(x.id,x);
   return {items:[...items.values()],primary:book.primary||p.primary}
  }
- return {panel,init,completed,selector,accept:u=>!filter||(filter==='-'?!u.profileId:u.profileId===filter),
+ return {homePanel,panel,init,completed,selector,accept:u=>!filter||(filter==='-'?!u.profileId:u.profileId===filter),
   backup:()=>locked?undefined:book,merge,write,reset:()=>{draft=false;filter=''}}
 })();

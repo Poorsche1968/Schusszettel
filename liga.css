@@ -243,3 +243,8 @@
 .profiles .g>*{min-width:0}
 #app>.profiles.prof-editing~*{display:none}
 .profiles>.s{width:100%}
+.profile-options summary{font-weight:600;cursor:pointer;overflow-wrap:anywhere;line-height:24px}
+.profile-history{border-top:1px solid #335979;margin-top:14px;padding-top:12px;overflow-wrap:anywhere}
+.profile-history small,.profile-history summary{display:block;margin:9px 0}
+.profile-history summary{display:list-item;font-size:14px}
+.profile-history .p:disabled{opacity:.5}

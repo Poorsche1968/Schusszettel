@@ -178,7 +178,7 @@ function home(box){
  const cup='M6 3h12v5a6 6 0 0 1-12 0ZM6 5H2q0 7 6 7m10-7h4q0 7-6 7M12 14v6m-5 1h10';
  const league=Liga.entry();league.prepend(icon(cup,24,'#ffcf60'));box.append(league);
  box.append(el('div',{class:'filter'},[['all','Alle'],['Halle','Halle'],['Freiluft','Freiluft']].map(([v,t])=>el('button',{class:S.f===v?'active':'',onclick:()=>{S.f=v;render()}},t))));
- const profiles=Profiles.selector();if(profiles)box.append(profiles);
+ const profiles=Profiles.homePanel();
  const us=S.units.filter(Profiles.accept).filter(u=>S.f=='all'||u.place==S.f).sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id),sh=us.flatMap(shots),ru=[...us].reverse().filter(u=>done(u));
  if(!us.length)box.append(el('div',{class:'box'},'Noch keine Einheiten. Tippe auf „Neu“, um zu starten.'));else{
  const diagram=plot(sh),expand=el('button',{class:'enlarge','aria-label':'Trefferbild vergrößern',onclick:()=>{diagram.parentNode.classList.toggle('large')}},icon('M4 10V4h6m4 0h6v6M4 14v6h6m4 0h6v-6',19));
@@ -201,7 +201,7 @@ function home(box){
  box.append(el('div',{class:'box sessions'},rows));
  }
 box.append(el('div',{class:'g np'},el('button',{class:'s',onclick:exp},'JSON sichern'),el('label',{class:'s',style:'text-align:center;margin:0;color:var(--t)'},'JSON laden',el('input',{type:'file',accept:'.json',style:'display:none',onchange:async e=>{if(e.target.files[0])await restoreBackup(e.target.files[0]);}}))));
-box.append(navSettings(),backupPanel());
+if(profiles)box.append(profiles);box.append(navSettings(),backupPanel());
 }
 /* Zettel-Ansicht */
 function passChart(u,round){
