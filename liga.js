@@ -49,17 +49,14 @@ const Liga=(()=>{
    if(data.version!==1||!Array.isArray(data.days)||!data.people||Array.isArray(data.people))throw Error();
    for(const day of data.days){if(!day.pool.every(id=>data.people[id])||!day.teams.every(t=>Array.isArray(t.ids))||!Array.isArray(day.matches))throw Error();R.table(day);R.stats(day)}
    if(!confirm('Diese Liga-Sicherung als Ligabestand laden? Vorher wird der bisherige Ligabestand als Datei gesichert.'))return;
-   backup();clearTimeout(undoTimer);removals.length=0;document.getElementById('lg-undo')?.remove();db=data;d=db.days.find(x=>x.id===db.current)||db.days[0];mi=0;season=false;show('menu')
+   backup();dismissNotice('liga');db=data;d=db.days.find(x=>x.id===db.current)||db.days[0];mi=0;season=false;show('menu')
   }catch{alert('Keine passende Liga- oder Schusszettel-Sicherung.')}
  }
  const removals=[];
- let undoTimer;
+
  function offerUndo(item){
   removals.push(item);
-  clearTimeout(undoTimer);
-  const clear=()=>{removals.length=0;document.getElementById('lg-undo')?.remove()};
-  undoTimer=setTimeout(clear,10000);
-  document.getElementById('lg-undo')?.remove();
+  const clear=()=>dismissNotice('liga');
   const undo=b('Rückgängig',()=>{
    if(db!==item.store){clear();return}
    const previous=db.current;
@@ -85,7 +82,7 @@ const Liga=(()=>{
    if(!d)d=db.days.find(x=>x.id===db.current);
    clear();if(S.v==='liga'&&['menu','pool','people','profile'].includes(screen))refresh()
   },'l-link');
-  document.body.append(E('div',{id:'lg-undo',role:'status'},E('span',{},removals.length===1?'Eintrag gelöscht':removals.length+' Einträge gelöscht'),undo))
+  undoNotice('liga',removals.length===1?'Eintrag gelöscht':removals.length+' Einträge gelöscht',undo,()=>{removals.length=0})
  }
  function archiveRow(day){
   const progress=day.closed?'Beendet':day.matches.length?day.matches.filter(m=>R.result(m,day).done).length+'/'+day.matches.length+' fertig':'Entwurf';
@@ -110,7 +107,7 @@ const Liga=(()=>{
   return row
  }
  function menu(a){
-  a.append(div('l-hero',sub('SCHUSSZETTEL    /    LIGA · 37.8'),E('h2',{},'An die Schießlinie'),group(main('Wettkampf',()=>fresh(false)),b('Training',()=>fresh(true)))),
+  a.append(div('l-hero',sub('SCHUSSZETTEL    /    LIGA · 37.9'),E('h2',{},'An die Schießlinie'),group(main('Wettkampf',()=>fresh(false)),b('Training',()=>fresh(true)))),
    box(h('Schnellstart'),b('Beispiel mit 14 Schützen öffnen',()=>fresh(true,true)),sub('4 Teams, 2 Ersatzschützen, 6 Matches. Die Beispieldaten bleiben getrennt von der Leistungsberechnung.')),
    box(h('Wettkampftage & Archiv'),db.days.length?db.days.map(archiveRow):sub('Noch kein Wettkampftag.')),
    box(h('Schützen & Daten'),group(b('Profile und Vergleich',()=>show('people')),b('Liga sichern',backup)),E('label',{},'Liga-Sicherung laden oder Namen aus Schusszettel-JSON übernehmen',E('input',{type:'file',accept:'.json',onchange:e=>restore(e.target.files[0])})),sub('Die Liga hat eine eigene Sicherung. Alle Einträge bleiben in diesem Browser auf diesem Gerät.')))

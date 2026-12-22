@@ -183,7 +183,7 @@ async function restoreBackup(file){
     const previous=material,next=j.material?{equipment:merge(material.equipment,j.material.equipment),sights:merge(material.sights,j.material.sights)}:material;
     material=next;try{storeMaterial();const db=await DB;await new Promise((resolve,reject)=>{const t=db.transaction(['u','k'],'readwrite');t.oncomplete=resolve;t.onabort=()=>reject(t.error||Error('Import abgebrochen'));t.onerror=()=>reject(t.error);try{for(const u of j.units)t.objectStore('u').put({...u,p:u.p.map(p=>p||[])});for(const k of j.clicks)t.objectStore('k').put(k);}catch(e){t.abort();reject(e);}});}
     catch(e){material=previous;storeMaterial();throw e;}
-    S.units=await all();S.k=Object.fromEntries((await allK()).map(k=>[k.id,k]));S.u=null;S.ph=null;S.v='home';render();alert('Sicherung wiederhergestellt.');
+    dismissNotice('units');S.units=await all();S.k=Object.fromEntries((await allK()).map(k=>[k.id,k]));S.u=null;S.ph=null;S.v='home';render();alert('Sicherung wiederhergestellt.');
   }catch(e){alert(e.message||'Die Datei konnte nicht importiert werden.');}
 }
 function photoAssignments(u,ph){
@@ -199,18 +199,92 @@ function photoAssignments(u,ph){
     if(u.tracking)row.append(choice('Pfeilnummer für Treffer '+(i+1),d.arrowId||'',[['','Unbekannt'],...arrowIds(u).map(n=>[n,n])],v=>d.arrowId=v));b.append(row);});return b;
 }
 
+// One notice per deletion batch. Dismissing it never invokes the undo action.
+let currentNotice;
+function dismissNotice(kind){
+ if(currentNotice&&(!kind||kind===currentNotice.kind))currentNotice.close();
+}
+function undoNotice(kind,text,button,clear){
+ if(currentNotice)currentNotice.close(currentNotice.kind!==kind);
+ const bar=el('div',{id:'lg-undo',role:'status',class:'np'},el('span',{},text),button);
+ let start=null,blocked=false;
+ const close=(discard=true)=>{
+  if(currentNotice?.bar!==bar)return;
+  clearTimeout(timer);bar.remove();currentNotice=null;if(discard)clear()
+ };
+ const timer=setTimeout(()=>close(),10000);
+ currentNotice={bar,kind,close};
+ bar.addEventListener('pointerdown',e=>{
+  if(start||e.button!==0)return;
+  start={id:e.pointerId,x:e.clientX,y:e.clientY};blocked=false;
+  try{e.target.setPointerCapture(e.pointerId)}catch{}
+ });
+ bar.addEventListener('pointermove',e=>{
+  if(start?.id!==e.pointerId)return;
+  const dy=Math.min(0,e.clientY-start.y);
+  if(dy<-6)blocked=true;
+  bar.style.transform='translate(-50%,'+dy+'px)'
+ });
+ function end(e){
+  if(start?.id!==e.pointerId)return;
+  const dy=start.y-e.clientY,dx=Math.abs(start.x-e.clientX);
+  start=null;bar.style.transform='';
+  if(e.type==='pointerup'&&dy>=26&&dy>dx){blocked=true;close()}
+ }
+ bar.addEventListener('pointerup',end);
+ bar.addEventListener('pointercancel',end);
+ bar.addEventListener('click',e=>{if(blocked&&e.detail){e.preventDefault();e.stopPropagation()}},true);
+ document.body.append(bar)
+}
+
+let deletedUnits=[];
+const deletingUnits=new Set();
+async function deleteUnit(u,direct=false){
+ if(deletingUnits.has(u.id)||!direct&&!confirm('„'+u.title+'“ vom '+fmt(u.date)+' löschen?'))return;
+ deletingUnits.add(u.id);
+ try{
+  // Read and delete the stored record atomically, retaining its original ID.
+  const stored=await tx('readwrite',s=>{const read=s.get(u.id);s.delete(u.id);return read});
+  S.units=S.units.filter(x=>x.id!==u.id);
+  if(S.u?.id===u.id){S.u=null;S.ph=null;tEnd=0;clearInterval(tIv);if(S.v==='sheet')S.v='home'}
+  if(stored){
+   deletedUnits.push(stored);
+   const count=deletedUnits.length;
+   undoNotice('units',count===1?'Einheit gelöscht':count+' Einheiten gelöscht',
+    el('button',{class:'l-link',type:'button',onclick:restoreUnits},'Rückgängig'),()=>{deletedUnits=[]});
+   vib()
+  }
+  if(S.v==='home')render()
+ }catch(err){alert('Löschen fehlgeschlagen. '+err.message)}
+ finally{deletingUnits.delete(u.id)}
+}
+async function restoreUnits(e){
+ const batch=deletedUnits,button=e.currentTarget;
+ if(!batch.length||button.disabled)return;
+ deletedUnits=[];button.disabled=true;
+ try{
+  await tx('readwrite',s=>{let request;for(const unit of batch)request=s.add(unit);return request});
+  if(!deletedUnits.length)dismissNotice('units');
+  S.units=await all();
+  if(S.v==='home')render()
+ }catch(err){
+  if(button.isConnected){deletedUnits=batch.concat(deletedUnits);button.disabled=false}
+  alert('Wiederherstellung fehlgeschlagen. '+err.message)
+ }
+}
+
 /* Wischen zum Löschen (wie bei iOS-Erinnerungen): nach links ziehen, rot, „Löschen". */
 let swOpen=null;
-function swipeRow(u,onOpen,fg,onDelete=null,deleteLabel="Einheit löschen"){
+function swipeRow(u,onOpen,fg,onDelete,deleteLabel="Einheit löschen"){
   const OPEN=96,row=el('div',{class:'sw'}),del_=el('button',{class:'sw-del','aria-label':deleteLabel},'Löschen');
   fg.classList.add('sw-fg');row.append(del_,fg);
   let x0=0,y0=0,base=0,dx=0,drag=false,tracking=false,moved=false,open=false;
   // An open archive entry can be dragged further on either the label or the red action.
-  const surface=onDelete?row:fg;
+  const surface=row;
   const threshold=OPEN+40;
   let armed=false,pointer;
   const set=v=>{
-    if(onDelete&&armed!==(-v>=threshold)){
+    if(armed!==(-v>=threshold)){
       armed=!armed;row.classList.toggle('sw-armed',armed);
       del_.textContent=armed?'Loslassen ✓':'Löschen';
       if(armed)vib()
@@ -218,15 +292,7 @@ function swipeRow(u,onOpen,fg,onDelete=null,deleteLabel="Einheit löschen"){
     dx=v;fg.style.transform=v?`translateX(${v}px)`:'';del_.style.display=v?'flex':'none';};
   const close=()=>{open=false;fg.classList.remove('drag');set(0);if(swOpen===api)swOpen=null;};
   const api={close};
-  const remove=async(direct=false)=>{
-    if(row.dataset.gone)return;
-    if(onDelete){close();onDelete(direct);return;}
-    row.dataset.gone='1';vib();
-    fg.classList.remove('drag');fg.style.transform='translateX(-100%)';
-    row.style.height=row.offsetHeight+'px';
-    setTimeout(()=>{row.style.height='0px';row.style.opacity='0';},180);
-    setTimeout(async()=>{try{await del(u.id);S.units=await all();}catch(e){alert('Löschen fehlgeschlagen: '+(e.message||e));}render();},460);
-  };
+  const remove=(direct=false)=>{close();onDelete(direct)};
   del_.style.display='none';
   del_.addEventListener('click',e=>{e.stopPropagation();if(!moved||!e.detail)remove();});
   surface.addEventListener('pointerdown',e=>{
@@ -251,15 +317,14 @@ function swipeRow(u,onOpen,fg,onDelete=null,deleteLabel="Einheit löschen"){
     if(!drag)return;drag=false;fg.classList.remove('drag');
     const w=row.offsetWidth;
     // A fast swipe can cross the threshold between the last move and release.
-    if(onDelete)set(Math.max(-w,Math.min(0,base+e.clientX-x0)));
+    set(Math.max(-w,Math.min(0,base+e.clientX-x0)));
     if(armed)remove(true);
-    else if(!onDelete&&dx<-w*0.5)remove();
     else if(dx<-OPEN*0.6){open=true;swOpen=api;set(-OPEN);}
     else close();
     setTimeout(()=>{moved=false;},0);
   };
   surface.addEventListener('pointerup',end);surface.addEventListener('pointercancel',e=>{if(e.pointerId===pointer){tracking=drag=false;close()}});
-  if(onDelete)fg.addEventListener('keydown',e=>{
+  fg.addEventListener('keydown',e=>{
     if(e.key==='Escape')close();
     if(e.key==='Delete'){e.preventDefault();remove()}
   });

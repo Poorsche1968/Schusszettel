@@ -23,7 +23,7 @@ const keyOf=s=>s.x?'X':s.v?String(s.v):'M';
 function bars(sh){const[c,x]=cv(340,190),k=['X','10','9','8','7','6','5','4','3','2','1','M'],n={};k.forEach(a=>n[a]=0);sh.forEach(s=>n[keyOf(s)]++);let last=k.findLastIndex(a=>n[a]),ks=k.slice(0,Math.max(last+1,3)),m=Math.max(1,...ks.map(a=>n[a])),w=340/ks.length;
 ks.forEach((a,i)=>{const h=n[a]/m*130;x.fillStyle=COL[a=='X'?10:a=='M'?0:a];x.beginPath();x.roundRect(i*w+5,160-h,w-10,h,6);x.fill();x.fillStyle='#e8f1fa';x.textAlign='center';x.font='bold 13px sans-serif';x.fillText(n[a],i*w+w/2,154-h);x.fillText(a,i*w+w/2,180)});return c}
 function hbars(sh){const[c,x]=cv(340,190),T=sh.length||1,rs=['X',10,9,8,7,6,5,4,3,2,1].filter(r=>sh.length),rows=[];let seen=0;for(const r of rs){const n=sh.filter(s=>r=='X'?s.x:s.v>=r).length;rows.push([r,n]);if(n>=sh.length)break}
-const h=Math.min(26,170/Math.max(rows.length,1));rows.forEach(([r,n],i)=>{x.fillStyle='#e8f1fa';x.font='bold 13px sans-serif';x.textAlign='left';x.fillText(`${r} (${Math.round(n/T*100)}%)`,0,i*h+h*.7);x.fillStyle=COL[r=='X'?10:r];x.beginPath();x.roundRect(80,i*h+3,Math.max(4,n/T*250),h-6,5);x.fill()});return c}
+const h=Math.min(26,170/Math.max(rows.length,1));rows.forEach(([r,n],i)=>{x.fillStyle='#e8f1fa';x.font='bold 13px sans-serif';x.textAlign='left';x.fillText(`${r} (${Math.round(n/T*100)}%)`,0,i*h+h*.7);x.fillStyle=COL[r=='X'?10:r];x.beginPath();(x.roundRect||x.rect).call(x,80,i*h+3,Math.max(4,n/T*250),h-6,5);x.fill()});return c}
 function line(v){const[c,x]=cv(340,170);if(v.length<2){x.fillStyle='#8fb0cf';x.fillText('Zu wenig Daten',10,20);return c}const a=Math.min(...v)-1,b=Math.max(...v)+1,P=i=>[20+i*300/(v.length-1),150-(v[i]-a)/(b-a)*130];x.strokeStyle='#4a90d9';x.lineWidth=3;x.beginPath();v.forEach((y,i)=>x[i?'lineTo':'moveTo'](...P(i)));x.stroke();x.fillStyle='#e8f1fa';x.font='11px sans-serif';x.textAlign='center';v.forEach((y,i)=>{const[px,py]=P(i);x.beginPath();x.arc(px,py,3,0,7);x.fill();if(v.length<16)x.fillText(y,px,py-8)});return c}
 function drawT(x,cx,cy,R){[[1,'#fff'],[.8,'#111'],[.6,'#3fb5cc'],[.4,'#e8332a'],[.2,'#ffe629']].forEach(([f,c])=>{x.fillStyle=c;x.beginPath();x.arc(cx,cy,R*f,0,7);x.fill()});x.lineWidth=1;for(let i=1;i<=10;i++){x.strokeStyle=i>=7&&i<9||i>=5&&i<7?'rgba(0,0,0,.45)':i>=3&&i<5?'rgba(255,255,255,.5)':'rgba(0,0,0,.45)';x.beginPath();x.arc(cx,cy,R*i/10,0,7);x.stroke()}x.beginPath();x.arc(cx,cy,R*.05,0,7);x.stroke()}
 function plot(sh){const[c,x]=cv(320,320);drawT(x,160,160,156);sh.filter(s=>s.px!=null).forEach(s=>{x.fillStyle='#000';x.strokeStyle='#fff';x.lineWidth=1.5;x.beginPath();x.arc(160+s.px*156,160+s.py*156,4,0,7);x.fill();x.stroke()});return c}
@@ -99,11 +99,41 @@ el('button',{class:'p',onclick:async()=>{const u={...N,...(N.lay==='vegas'?{vega
 /* Start */
 const dl=async(n,t)=>{const b=new Blob([t],{type:'application/json'}),f=new File([b],n,{type:'application/json'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});}else{const url=URL.createObjectURL(b),a=el('a',{href:url,download:n});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)}};
 const exp=async()=>{try{const createdAt=new Date().toISOString();await dl(`schusszettel-${today()}.json`,JSON.stringify({v:3,createdAt,units:S.units,clicks:Object.values(S.k),material}));localStorage.bk=Date.now();render()}catch(e){if(e.name!=='AbortError')alert('Sicherung fehlgeschlagen: '+e.message)}};
-function home(box){box.append(Liga.entry());
-box.append(el('div',{class:'g'},[['all','Alle'],['Halle','Halle'],['Freiluft','Freiluft']].map(([v,t])=>el('button',{class:'s'+(S.f==v?' on':''),onclick:()=>{S.f=v;render()}},t))));
-const us=S.units.filter(u=>S.f=='all'||u.place==S.f).sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id),sh=us.flatMap(shots),ru=[...us].reverse().filter(u=>done(u));
-if(!us.length)box.append(el('div',{class:'box'},'Noch keine Einheiten. Tippe auf „Neu“, um zu starten.'));else{box.append(el('div',{class:'box'},el('h3',{},'Trefferbild'),plot(sh),...charts(sh,ru.map(u=>Math.round(tot(u)/done(u)*100)/100),ru.map(u=>sd(u.date)),'Schnitt je Aufschreiben'),...dayChart(ru)));
-box.append(el('div',{class:'box'},el('h3',{},'Einheiten'),us.map(u=>swipeRow(u,()=>{S.u=u;S.p=0;S.rf=0;go('sheet')},el('div',{class:'it'},el('div',{},u.title,el('small',{},`${fmt(u.date)} · ${u.place} · ${u.face} cm${LY(u)=='triple'?' 3er-Spot':LY(u)=='vegas'?' Vegas':''}${u.loc?' · '+u.loc:''}`)),el('b',{},`${tot(u)}/${mx(u)}`))))))}
+function home(box){
+ box.classList.add('home-view');
+ const icon=(path,w=22,color='currentColor')=>el('i',{html:'<svg width="'+w+'" height="'+w+'" viewBox="0 0 24 24" fill="none" stroke="'+color+'" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></svg>'});
+ const title=$('#hd');title.classList.add('home-head');
+ if(!tEnd)title.replaceChildren(el('div',{},el('strong',{},'Schusszettel'),el('button',{onclick:()=>go('new')},icon('M12 5v14M5 12h14',18),'Neue Einheit')));
+ const cup='M6 3h12v5a6 6 0 0 1-12 0ZM6 5H2q0 7 6 7m10-7h4q0 7-6 7M12 14v6m-5 1h10';
+ const league=Liga.entry();league.prepend(icon(cup,24,'#ffcf60'));box.append(league);
+ box.append(el('div',{class:'filter'},[['all','Alle'],['Halle','Halle'],['Freiluft','Freiluft']].map(([v,t])=>el('button',{class:S.f===v?'active':'',onclick:()=>{S.f=v;render()}},t))));
+ const us=S.units.filter(u=>S.f=='all'||u.place==S.f).sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id),sh=us.flatMap(shots),ru=[...us].reverse().filter(u=>done(u));
+ if(!us.length)box.append(el('div',{class:'box'},'Noch keine Einheiten. Tippe auf „Neu“, um zu starten.'));else{
+ const diagram=plot(sh),expand=el('button',{class:'enlarge','aria-label':'Trefferbild vergrößern',onclick:()=>{diagram.parentNode.classList.toggle('large')}},icon('M4 10V4h6m4 0h6v6M4 14v6h6m4 0h6v-6',19));
+ diagram.onclick=()=>expand.click();
+ const points=ru.map(u=>Math.round(tot(u)/done(u)*100)/100);
+ const tools=charts(sh,points,ru.map(u=>sd(u.date)),'Schnitt je Aufschreiben');
+ const hero=el('section',{class:'box summary'},el('div',{class:'row'},el('h3',{},'Trefferbild'),expand),el('div',{class:'overview'},diagram,tools.shift()));
+ const graph=el('div',{class:'spark'});
+ if(points.length>=2){
+ let max=Math.max(...points),min=Math.min(...points);
+ let xy=points.map((y,i)=>[39+i*305/(points.length-1),54-44*(y-min)/Math.max(.1,max-min)]),p=xy.map(pair=>pair.join(',')).join(' ');
+ graph.innerHTML='<svg viewBox="0 0 350 66"><defs><linearGradient id="wash" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#50c5ff" stop-opacity=".26"/><stop offset="1" stop-color="#50c5ff" stop-opacity="0"/></linearGradient></defs><path d="M39 10H344 M39 32H344 M39 54H344" stroke="#37506b" stroke-dasharray="3 4"/><g fill="#acc6dc" font-size="11"><text x="0" y="13">'+nf(max,2)+'</text><text x="0" y="57">'+nf(max-Math.max(.1,max-min),2)+'</text></g><polygon points="39,66 '+p+' 344,66" fill="url(#wash)"/><polyline fill="none" points="'+p+'" stroke="#63c6ff" stroke-width="2.6" stroke-linejoin="round"/>'+xy.map(([x,y],i)=>'<circle cx="'+x+'" cy="'+y+'" r="4" fill="'+(i===xy.length-1?'#ffcf60':'#90dcff')+'" stroke="#12304c" stroke-width="1.8"/>').join('')+'</svg>';
+ graph.append(el('div',{class:'row'},el('small',{},sd(ru[0].date)),el('small',{},sd(ru[ru.length-1].date))));
+ hero.append(el('div',{class:'row trendhead'},el('strong',{},'Schnitt je Einheit'),el('small',{},'Zuletzt  '+nf(points[points.length-1],2))),graph)
+ }
+ hero.append(el('details',{class:'analysis'},el('summary',{},'Detaillierte Auswertung'),...tools,...dayChart(ru)));
+ box.append(hero);
+ box.append(el('div',{class:'row unithead'},el('h3',{},'Einheiten'),el('small',{},us.length+' gesamt')));
+ const rows=us.map(u=>{
+  const open=()=>{S.u=u;S.p=0;S.rf=0;go('sheet')};
+  const symbol=icon(u.place==='Halle'?'M3 21V8l9-5 9 5v13H3Zm5 0V11h8v10':'M2 20 9 6l4 8 3-5 6 11ZM17 4h.1',20);
+  const info=[fmt(u.date),u.place,u.dist?u.dist+' m':'',u.face?u.face+' cm':'',LY(u)==='triple'?'3er-Spot':LY(u)==='vegas'?'Vegas':'',u.loc].filter(Boolean).join(' · ');
+  const face=el('button',{type:'button',class:'it'},symbol,el('div',{},u.title,el('small',{},info)),el('b',{},tot(u),el('span',{},' / '+mx(u))));
+  return swipeRow(u,open,face,direct=>deleteUnit(u,direct),u.title+' vom '+fmt(u.date)+' löschen')
+ });
+ box.append(el('div',{class:'box sessions'},rows));
+ }
 box.append(el('div',{class:'g np'},el('button',{class:'s',onclick:exp},'JSON sichern'),el('label',{class:'s',style:'text-align:center;margin:0;color:var(--t)'},'JSON laden',el('input',{type:'file',accept:'.json',style:'display:none',onchange:async e=>{if(e.target.files[0])await restoreBackup(e.target.files[0]);}}))));
 box.append(navSettings(),backupPanel());
 }
@@ -111,7 +141,7 @@ box.append(navSettings(),backupPanel());
 function zettel(box){box.append(Liga.entry());const u=S.u;if(!u)return box.append('Keine Einheit gewählt.');const sh=shots(u),rs=[...Array(u.R)].map((_,r)=>r+1);
 box.append(el('div',{class:'bar'},el('span',{},u.title),el('span',{},fmt(u.date))),cards(u),sheet(u));
 if(u.mode<3){const f=S.rf?(u.p.slice((S.rf-1)*u.P,S.rf*u.P)).flat():sh;box.append(el('div',{class:'box'},el('h3',{},'Trefferbild'),LY(u)=='single'?plot(f):plotL(u,f),el('div',{class:'g'},[0,...rs].map(r=>el('button',{class:'s'+(S.rf==r?' on':''),onclick:()=>{S.rf=r;render()}},r||'Alle'))),...charts(f,pe(u,S.rf).map(q=>q[1]),pe(u,S.rf).map(q=>q[0]),'Ergebnis je Passe')));if(LY(u)!='single')box.append(spotStats(u,f))}
-unitDetails(u,box);box.append(check('Trefferbild und Charts im PDF mit ausgeben',u.printAnalysis,async v=>{u.printAnalysis=v;await save(u)}),el('p',{class:'np'},'Druckfähiger Schusszettel mit Unterschriftenfeldern. Für nummerierte Pfeile werden automatisch separate Pfeilanalyse-Seiten ergänzt. Vorgaben des Veranstalters prüfen; bei Ringberührung zählt der höhere Wert. Fotoergebnisse vor Abgabe kontrollieren.'));box.append(el('div',{class:'g np'},el('button',{class:'s',onclick:()=>printSheet(u)},'PDF / Drucken'),el('button',{class:'s',onclick:()=>{S.p=Array.from({length:u.R*u.P},(_,i)=>i).find(i=>(u.p[i]||[]).length<u.A)??0;go('live')}},'Weiter erfassen'),el('button',{class:'s',onclick:async()=>{if(confirm('Einheit löschen?')){await del(u.id);S.units=await all();S.u=null;go('home')}}},'Löschen')))}
+unitDetails(u,box);box.append(check('Trefferbild und Charts im PDF mit ausgeben',u.printAnalysis,async v=>{u.printAnalysis=v;await save(u)}),el('p',{class:'np'},'Druckfähiger Schusszettel mit Unterschriftenfeldern. Für nummerierte Pfeile werden automatisch separate Pfeilanalyse-Seiten ergänzt. Vorgaben des Veranstalters prüfen; bei Ringberührung zählt der höhere Wert. Fotoergebnisse vor Abgabe kontrollieren.'));box.append(el('div',{class:'g np'},el('button',{class:'s',onclick:()=>printSheet(u)},'PDF / Drucken'),el('button',{class:'s',onclick:()=>{S.p=Array.from({length:u.R*u.P},(_,i)=>i).find(i=>(u.p[i]||[]).length<u.A)??0;go('live')}},'Weiter erfassen'),el('button',{class:'s',onclick:()=>deleteUnit(u)},'Löschen')))}
 /* Foto-Auswertung: Kalibrierung per Antippen → automatische Pfeilerkennung → Kontrolle/Korrektur → Übernahme (ohne OpenCV) */
 const PH={dev:110,minCm:.8,maxDark:55,maxMask:.3}; /* Stellschrauben: dev = Farbabweichung (kleiner = empfindlicher), minCm = kleinste Pfeilspur in cm, maxDark = Mindesthelligkeit, maxMask = Warnschwelle bei unruhigem Bild */
 /* Erkennung: Pixel, die stark von der Median-Farbe ihres Rings abweichen, gelten als Pfeil. d=RGBA, M×h Pixel, Mitte X0/Y0, Radius R in Pixeln, face = Auflage in cm */
@@ -234,7 +264,7 @@ function drawNav(){
  }));
 }
 async function go(v){if(v==='live'&&Liga.resume())return;if(v=='live'&&!S.u)v='new';if(S.v!==v)$('#app').scrollTop=0;S.v=v;if((v=='live'||v=='klick')&&'wakeLock'in navigator)try{wl=await navigator.wakeLock.request('screen')}catch{}else if(wl){wl.release();wl=null}render()}
-function render(){document.querySelectorAll('#bottom-dock > .keys,#bottom-dock > .live-actions').forEach(n=>n.remove());document.querySelectorAll('.photo-loupe').forEach(n=>n.remove());const a=$('#app');a.className=S.v==='liga'?'liga':'';a.innerHTML='';$('#hd').textContent={home:'Schusszettel',new:'Neue Einheit',live:S.u?S.u.title:'Live',sheet:'Zusammenfassung',photo:'Foto auswerten',klick:'Klicker',trends:'Trends',material:'Material'}[S.v];
+function render(){$('#hd').classList.remove('home-head');document.querySelectorAll('#bottom-dock > .keys,#bottom-dock > .live-actions').forEach(n=>n.remove());document.querySelectorAll('.photo-loupe').forEach(n=>n.remove());const a=$('#app');a.className=S.v==='liga'?'liga':'';a.innerHTML='';$('#hd').textContent={home:'Schusszettel',new:'Neue Einheit',live:S.u?S.u.title:'Live',sheet:'Zusammenfassung',photo:'Foto auswerten',klick:'Klicker',trends:'Trends',material:'Material'}[S.v];
 if(tEnd){$('#hd').textContent=tt();$('#hd').style.background=hdc()}else $('#hd').style.background='';
 drawNav();
 ({liga:Liga.view,home,new:neu,live:b=>S.u?live(S.u,b):neu(b),sheet:zettel,photo:b=>photo(S.u,b),klick,trends:trendsView,material:materialView})[S.v](a);const controls=a.querySelector('.keys,.live-actions');if(controls)bottomDock.insertBefore(controls,$('#nav'));
