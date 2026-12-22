@@ -1,4 +1,4 @@
-const NS='schusszettel-'+self.registration.scope+'-',V=NS+'v37.7-liga',F=['./','liga.js?v=37.7','liga-export.js','liga-core.js','liga.css?v=37.7','index.html','style.css','core.js','vision.js','extras.js?v=37.7','app.js','manifest.json','icon.svg','icon-180.png','icon-192.png','icon-512.png','icon-maskable-512.png'];
+const NS='schusszettel-'+self.registration.scope+'-',V=NS+'v37.8-liga',F=['./','liga.js?v=37.8','liga-export.js','liga-core.js','liga.css?v=37.8','index.html','style.css','core.js','vision.js','extras.js?v=37.8','app.js?v=37.8','manifest.json','icon.svg','icon-180.png','icon-192.png','icon-512.png','icon-maskable-512.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(F.map(f=>new Request(f,{cache:'reload'})))));self.skipWaiting()});
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>(x.startsWith(NS)&&x!==V)||x==='sz-v35-compact-nav').map(x=>caches.delete(x)))).then(()=>clients.claim())));
 self.addEventListener('fetch',e=>{
