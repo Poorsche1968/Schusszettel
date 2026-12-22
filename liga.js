@@ -107,7 +107,7 @@ const Liga=(()=>{
   return row
  }
  function menu(a){
-  a.append(div('l-hero',sub('SCHUSSZETTEL    /    LIGA · 38.2'),E('h2',{},'An die Schießlinie'),group(main('Wettkampf',()=>fresh(false)),b('Training',()=>fresh(true)))),
+  a.append(div('l-hero',sub('SCHUSSZETTEL    /    LIGA · 38.3'),E('h2',{},'An die Schießlinie'),group(main('Wettkampf',()=>fresh(false)),b('Training',()=>fresh(true)))),
    box(h('Schnellstart'),b('Beispiel mit 14 Schützen öffnen',()=>fresh(true,true)),sub('4 Teams, 2 Ersatzschützen, 6 Matches. Die Beispieldaten bleiben getrennt von der Leistungsberechnung.')),
    box(h('Wettkampftage & Archiv'),db.days.length?db.days.map(archiveRow):sub('Noch kein Wettkampftag.')),
    box(h('Schützen & Daten'),group(b('Profile und Vergleich',()=>show('people')),b('Liga sichern',backup)),E('label',{},'Liga-Sicherung laden oder Namen aus Schusszettel-JSON übernehmen',E('input',{type:'file',accept:'.json',onchange:e=>restore(e.target.files[0])})),sub('Die Liga hat eine eigene Sicherung. Alle Einträge bleiben in diesem Browser auf diesem Gerät.')))
@@ -435,39 +435,32 @@ const Liga=(()=>{
    const f=ev.target;if(f.value!==''&&Number.isInteger(+f.value)&&+f.value>=min&&+f.value<=9999){t[key]=+f.value;save()}f.value=t[key]
   }}));
   return E('details',{class:'box lp-options'},E('summary',{},'Schießuhr einstellen'),sub('Alle Zeiten in Sekunden. Änderungen gelten ab dem nächsten Start.'),
-   group(seconds('Vorlauf','prep',0),seconds('Schießzeit','normal',1)),group(seconds('Stechen','extra',1),seconds('Warnung ab','warn',0)),check('Tonsignale',t.sound,v=>{t.sound=v;save();if(v)beep(1)}))
+   group(seconds('Vorlauf','prep',0),seconds('Schießzeit','normal',1)),group(seconds('Stechen','extra',1),seconds('Warnung ab','warn',0)),check('Tonsignale',t.sound,v=>{t.sound=v;save();if(v)ShotClock.signal(1,t)}))
  }
  function timer(m){
   if(!db.times)options();
-  const label=E('strong',{}),go=b('',toggle,'s'),reset=link('↺',()=>{
-   if(m.run?.end&&!confirm('Laufende Uhr zurücksetzen?'))return;
-   delete m.run;save();paint()
-  });
+  const t=db.times,c=ShotClock.controller(m,t,()=>index>=5?t.extra:t.normal,save);
+  const label=E('strong',{role:'button',tabindex:0,'aria-label':'Schießuhr im Vollbild öffnen'});
+  const expand=()=>{
+   ShotClock.open(c,index>=5?'Stechen '+(index-4):'Liga · Satz '+(index+1),true,updated=>{
+    const old={...t};Object.assign(t,updated);
+    if(!save()){Object.assign(t,old);alert('Einstellungen konnten nicht gespeichert werden.');return false}
+    const previous=document.querySelector('.lp-options');
+    if(previous)previous.replaceWith(options())
+   })
+  };
+  label.onclick=expand;label.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();expand()}};
+  const go=b('',()=>{c.toggle();paint()},'s'),reset=link('↺',()=>{c.reset();paint()});
   reset.setAttribute('aria-label','Schießuhr zurücksetzen');
   const panel=div('lp-clock',label,go,reset);
-  const duration=()=>index>=5?db.times.extra:db.times.normal;
-  function toggle(){
-   const now=Date.now(),r=m.run;
-   if(!r||r.done){
-    m.run={end:now+1000*(db.times.prep+duration()),seconds:duration(),warn:db.times.warn,pre:!!db.times.prep,sound:db.times.sound};
-    if(m.run.sound)beep(m.run.pre?2:1)
-   }else if(r.end){r.left=Math.max(0,r.end-now);delete r.end}
-   else r.end=now+r.left;
-   save();paint()
-  }
   function paint(){
-   const r=m.run;
-   let left=r?Math.max(0,Math.ceil((r.end?r.end-Date.now():r.left)/1000)):db.times.prep||duration();
-   if(r&&!r.done){
-    if(!left){r.done=true;r.left=0;delete r.end;if(r.sound)beep(3);vib();save()}
-    else if(r.pre&&left<=r.seconds){r.pre=false;if(r.sound)beep(1);save()}
-   }
-   const pre=r?r.pre&&!r.done:db.times.prep>0;
-   let text=(r?.done?'Ende':pre?'Vorlauf':'Schießen')+' · '+(pre&&r?left-r.seconds:left)+' s';
+   const {phase,n}=c.state();
+   const title=({ready:'Bereit',prep:'Vorlauf',green:'Zeit',yellow:'Zeit',paused:'Pause',end:'Ende'})[phase];
+   const text='⛶ '+title+' · '+n+' s';
    if(label.textContent!==text)label.textContent=text;
-   label.style.color=r?.done?'#ff998e':pre?'#8ddaff':left<=(r?.warn??db.times.warn)?'#ffd267':'#74efc3';
-   const title=r?.end?'Pause':!r||r.done?'Start':'Fortsetzen';
-   if(go.textContent!==title)go.textContent=title
+   label.style.color=phase==='yellow'?'#ffd267':phase==='green'?'#74efc3':'#ffb4ad';
+   const action=m.run?.end?'Pause':phase==='paused'?'Weiter':'Start';
+   if(go.textContent!==action)go.textContent=action
   }
   paint();clock=setInterval(()=>{if(!panel.isConnected)clearInterval(clock);else paint()},100);return panel
  }

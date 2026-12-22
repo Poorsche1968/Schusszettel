@@ -248,3 +248,41 @@
 .profile-history small,.profile-history summary{display:block;margin:9px 0}
 .profile-history summary{display:list-item;font-size:14px}
 .profile-history .p:disabled{opacity:.5}
+.lp-clock strong{cursor:pointer}
+.sc-full{position:fixed;inset:0;top:0;left:0;right:0;bottom:0;z-index:10000;background:#cb2132;color:#fff;display:flex;flex-direction:column;justify-content:space-between;padding:max(6px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(9px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));font-family:-apple-system,system-ui,sans-serif;touch-action:manipulation;isolation:isolate}
+.sc-full[data-phase=green]{background:#00814f}
+.sc-full[data-phase=yellow]{background:#ffda24;color:#142133}
+.sc-head,.sc-buttons{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.sc-head{font-size:clamp(14px,4.7vmin,26px)}
+.sc-full button{color:inherit;background:rgba(0,0,0,.15);border:0;border-radius:28px;min-height:44px;min-width:44px;padding:8px 15px;font-size:16px;font-weight:600;touch-action:manipulation}
+.sc-full button svg{display:block}
+.sc-number{display:grid;place-items:center;flex:1;min-height:0;font:700 min(57vmin,46vmax) / 1 Arial,sans-serif;letter-spacing:-.05em;padding-right:.05em}
+.sc-number.long{font-size:min(54vmin,35vmax)}
+.sc-buttons{justify-content:center}
+.sc-buttons button:nth-child(2){background:white;color:#13273b}
+.sc-bottom{text-align:center;font-size:clamp(14px,5vmin,28px);font-weight:600}
+.sc-bottom>span:not(:empty){display:block;margin-bottom:6px}
+.sc-settings{position:absolute;inset:0;top:0;bottom:0;left:0;right:0;background:#0b1f33;color:#edf6ff;overflow:auto;overscroll-behavior:contain;padding:12px max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+.sc-settings>*{max-width:740px;margin:0 auto}
+.sc-settings small{display:block;color:#a6c4df}
+.sc-settings button{background:#184876}
+.sc-settings .p{display:block;background:#246ab5;margin-top:12px}
+.sc-settings .sc-head{font-size:18px}
+.sc-settings .check{margin:0;font-size:16px}
+.sc-settings input[type=range]{padding:0;height:40px}
+.sc-grid{display:flex;gap:14px;margin-bottom:12px}
+.sc-grid label{flex:1;min-width:0;margin-top:10px}
+@media(orientation:portrait){
+ .sc-full{width:100vh;width:100dvh;height:100vw;transform:rotate(90deg) translateY(-100%);transform-origin:top left;padding:6px max(15px,env(safe-area-inset-bottom)) 8px max(15px,env(safe-area-inset-top))}
+ .sc-settings{padding:10px max(15px,env(safe-area-inset-bottom)) 16px max(15px,env(safe-area-inset-top))}
+}
+@media(max-height:350px),(max-width:350px){.sc-number{font-size:48vmin}.sc-bottom{font-size:14px}}
+.sc-full,.sc-full button,.sc-full input,.sc-full select{font-family:-apple-system,Arial,sans-serif}
+.sc-config>:not(form){visibility:hidden}
+.sc-buttons,.sc-grid{gap:0}
+.sc-buttons button+button,.sc-grid label+label{margin-left:12px}
+.sc-buttons button:first-child[hidden]+button{margin-left:0}
+.sc-full .sc-buttons button{font-size:clamp(16px,4.6vmin,22px)}
+.sc-full button:focus-visible{outline:2px solid currentColor}
+.sc-full .sc-number{letter-spacing:-.025em}
+.sc-settings .check{display:flex;align-items:center;gap:8px}

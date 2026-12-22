@@ -20,7 +20,7 @@ function extraNew(box){
     field('Pfeilset (Name)',N.arrowSet||'',v=>N.arrowSet=v),
     ...(N.profileId?[]:[field('Schütze / Schützin',N.archer,v=>N.archer=v),field('Verein',N.club,v=>N.club=v),field('Wettkampfklasse',N.division,v=>N.division=v)]),
     field('Wettkampf',N.competition,v=>N.competition=v),field('Startnummer / Scheibe',N.targetNo,v=>N.targetNo=v),
-    field('Trainingsnotizen',N.notes,v=>N.notes=v),field('Timer je Passe (Sekunden)',N.timerSeconds||240,v=>N.timerSeconds=Math.max(10,Math.min(600,v)),'number'));
+    field('Trainingsnotizen',N.notes,v=>N.notes=v),field('Timer je Passe (Sekunden)',N.timerSeconds||ShotClock.seconds(),v=>N.timerSeconds=Math.max(1,Math.min(9999,Math.round(v))),'number'));
 
   box.insertBefore(b,box.lastElementChild);
 }
@@ -185,7 +185,7 @@ async function restoreBackup(file){
     const previous=material,next=j.material?{equipment:merge(material.equipment,j.material.equipment),sights:merge(material.sights,j.material.sights)}:material;
     material=next;let changed=false;try{storeMaterial();if(combined&&combined.items.length){Profiles.write(combined);changed=true}const db=await DB;await new Promise((resolve,reject)=>{const t=db.transaction(['u','k'],'readwrite');t.oncomplete=resolve;t.onabort=()=>reject(t.error||Error('Import abgebrochen'));t.onerror=()=>reject(t.error);try{for(const u of j.units)t.objectStore('u').put({...u,p:u.p.map(p=>p||[])});for(const k of j.clicks)t.objectStore('k').put(k);}catch(e){t.abort();reject(e);}});}
     catch(e){material=previous;if(changed)Profiles.write(before);storeMaterial();throw e;}
-    Profiles.reset();dismissNotice('units');S.units=await all();S.k=Object.fromEntries((await allK()).map(k=>[k.id,k]));S.u=null;S.ph=null;S.v='home';render();alert('Sicherung wiederhergestellt.');
+    Profiles.reset();ShotClock.stop();dismissNotice('units');S.units=await all();S.k=Object.fromEntries((await allK()).map(k=>[k.id,k]));S.u=null;S.ph=null;S.v='home';render();alert('Sicherung wiederhergestellt.');
   }catch(e){alert(e.message||'Die Datei konnte nicht importiert werden.');}
 }
 function photoAssignments(u,ph){
@@ -248,7 +248,7 @@ async function deleteUnit(u,direct=false){
   // Read and delete the stored record atomically, retaining its original ID.
   const stored=await tx('readwrite',s=>{const read=s.get(u.id);s.delete(u.id);return read});
   S.units=S.units.filter(x=>x.id!==u.id);
-  if(S.u?.id===u.id){S.u=null;S.ph=null;tEnd=0;clearInterval(tIv);if(S.v==='sheet')S.v='home'}
+  if(S.u?.id===u.id){S.u=null;S.ph=null;ShotClock.stop();if(S.v==='sheet')S.v='home'}
   if(stored){
    deletedUnits.push(stored);
    const count=deletedUnits.length;
